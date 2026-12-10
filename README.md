@@ -2,17 +2,18 @@
 
 A light, static version of [hcandersen.dk](https://hcandersen.dk/) for GitHub Pages. No database and no server code.
 
-**Status:** test site with all 939 texts (620 works, many also in modern Danish and English), the articles and the English pages. Filtering of the list of works and PDF files are still to come.
+**Status:** test site with all 939 texts (620 works, many also in modern Danish and English), the articles and the English pages. Filtering of the list of works is still to come.
 
 ## How it works
 
-The texts are TEI files. [opm](https://pypi.org/project/open-processing-model/) from e-editiones turns them into HTML and e-books with the edition's own rules (ODD), and `build.py` adds the pages around them. Titles, years, genres and links between versions come from the TEI headers.
+The texts are TEI files. [opm](https://pypi.org/project/open-processing-model/) from e-editiones turns them into HTML, e-books and PDF files with the edition's own rules (ODD), and `build.py` adds the pages around them. Titles, years, genres and links between versions come from the TEI headers.
 
 | Address | Content |
 |---|---|
 | `/vaerker/<file name>/` | One text. The address is the name of its TEI file without `.xml` |
 | `/vaerker/<file name>/<xml:id>/` | One chapter. Only works of more than 24,000 words are divided; the address above then shows their contents |
 | `/vaerker/<file name>/<file name>.epub` | The text as an e-book, with a file name of at most 60 characters |
+| `/vaerker/<file name>/<file name>.pdf` | The text as a PDF file (A5) with the word comments as footnotes |
 | `/vaerker/`, `/en/works/` | Lists of all works and of the English translations |
 | `/works.json` | The same information as data: titles, years, genres, themes, versions and sections |
 
@@ -20,18 +21,21 @@ Links to a place in a long work, such as `/vaerker/o-t/#div0055`, go on to the r
 
 Two ODDs are combined. `works.odd` from the manuscript edition (andersen-data) is the base, and `sv.odd` adds what only these texts have, such as word comments, plays and illustrations. `build.py` joins copies of them in `.build/odd`; the originals are not changed.
 
+E-books and PDF files have no illustrations, because the illustrations have other licences than the texts.
+
 The TEI files, the ODDs and the original images are not in this repository.
 
 | File | Purpose |
 |---|---|
 | `site.toml` | The editorial pages, alternative titles and old addresses |
 | `content/` | Text of the editorial pages |
-| `templates/` | Header, menu and footer, in Danish and English |
+| `templates/` | Header, menu and footer, in Danish and English, and the look of the PDF files (`text.typ.tpl`) |
 | `assets/` | Stylesheet and logo |
 | `opm.toml` | Settings for opm |
 | `build.py` | Builds the site into `_site/` |
 | `texts.py` | Reads the TEI files, divides long works and runs opm |
 | `ebook.py` | Packs the e-books |
+| `pdf.py` | Makes the PDF files with [Typst](https://typst.app/) |
 | `xpath_comments.py` | Fast lookup of word comments for the ODD |
 | `check.py` | Checks the finished site |
 | `publish.py` | Sends the finished site to GitHub Pages |
@@ -43,10 +47,10 @@ You need Python 3.12 or later, [ImageMagick](https://imagemagick.org/) and acces
 1. `pip install -r requirements.txt`
 2. Copy `local.example.toml` to `local.toml` and fill in your paths. Git ignores `local.toml`.
 3. `python build.py` (one to three minutes; add file names without `.xml` to build only those texts)
-4. `python check.py`
+4. `python check.py` (about four minutes)
 5. `python -m http.server -d _site` and open <http://localhost:8000>
 
-`check.py` stops with an error if a link or image is broken, if a page or e-book has lost words compared with its TEI file, if texts are missing, or if private material has ended up in `_site/`.
+`check.py` stops with an error if a link or image is broken, if a page, e-book or PDF file has lost words compared with its TEI file, if texts are missing, or if private material has ended up in `_site/`.
 
 To add a text, put its TEI file in the folder named in `local.toml` and build again.
 

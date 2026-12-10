@@ -14,6 +14,7 @@ from collections import Counter
 from pathlib import Path
 from urllib.parse import unquote, urldefrag
 
+import pypdfium2
 from lxml import etree, html
 
 HERE = Path(__file__).parent
@@ -75,7 +76,7 @@ def check_texts(works, pages):
         tei = etree.parse(file, etree.XMLParser(collect_ids=False, remove_comments=True))
         for e in tei.xpath(HIDDEN):
             e.text, e[:] = "", []
-        for e in tei.xpath("//*[local-name()='note' or local-name()='br']"):  # moved or broken on the page
+        for e in tei.iter("{*}note", "{*}br", "{*}l", "{*}actor"):  # moved or on a line of their own
             e.text, e.tail = f" {e.text or ''}", f" {e.tail or ''}"
         source = words("".join(tei.xpath("//*[local-name()='text']")[0].itertext()))
         page = Counter()
@@ -89,6 +90,7 @@ def check_texts(works, pages):
         if chapters:
             check_forwarding(slug, tei, entry, folder, pages)
         check_epub(next(folder.glob("*.epub")), slug, source)
+        check_pdf(next(folder.glob("*.pdf")), slug, source)
 
 
 def check_forwarding(slug, tei, entry, folder, pages):
@@ -132,6 +134,27 @@ def check_epub(path, slug, source):
         if letters(source - text) - letters(text - source):
             lost = source - text
             errors.append(f"{slug}.epub: lacks {dict(lost.most_common(8))}")
+
+
+def check_pdf(path, slug, source):
+    """Every word of the text must be in the PDF, at least as many times."""
+    book = pypdfium2.PdfDocument(path)
+    pages = [p.get_textpage().get_text_range() for p in book]
+    book.close()
+    leaks(f"{slug}.pdf", "\n".join(pages))
+    text = re.sub("[\ufffe\u00ad]", "", "\n".join(pages))  # hyphens at the end of a line
+    found = words(text)
+    joined = re.sub(r"[\W\d_]+", "", text)  # words may be joined in the TEI file or divided in the PDF
+    starts = set(re.findall(r"^\w+", "\n".join(pages), re.M))
+    ends = set(re.findall(r"(\w+)(?=[\ufffe\u00ad-])", "\n".join(pages)))
+    lost = {}
+    for word, n in (source - found).items():
+        letters_only = re.sub(r"[\d_]", "", word)
+        over_two_pages = any(word[:i] in ends and word[i:] in starts for i in range(1, len(word)))
+        if joined.count(letters_only) + over_two_pages < source[word]:
+            lost[word] = n
+    if lost:
+        errors.append(f"{slug}.pdf: lacks {dict(list(lost.items())[:8])}")
 
 
 def leaks(name, text):

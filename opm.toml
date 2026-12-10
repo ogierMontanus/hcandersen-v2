@@ -14,3 +14,6 @@ address-by-id = false
 
 [transform.web]
 webcomponents = false
+
+[transform.typst]
+template = "templates/text.typ.tpl"

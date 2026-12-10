@@ -9,6 +9,8 @@ from pathlib import Path
 
 from lxml import etree
 
+import pdf
+
 TEI = "{http://www.tei-c.org/ns/1.0}"
 NS = {"t": TEI[1:-1]}
 XHTML = "{http://www.w3.org/1999/xhtml}"
@@ -189,8 +191,8 @@ def stylesheets():
     return out
 
 
-def render(path, split):
-    """Render one text. Returns its pages: id, part, title, web HTML and e-book XHTML."""
+def render(path, split, header, address, words):
+    """Render one text. Returns its pages (id, part, title, web HTML and e-book XHTML) and its PDF."""
     tree = parse(path)
     if split:
         pages = chapters(tree)
@@ -198,10 +200,13 @@ def render(path, split):
         parts = [(i, part, title, only(tree, nodes, everything)) for i, part, title, nodes in pages]
     else:
         parts = [(None, "", "", tree)]
-    return path.stem, [
-        (i, part, title, _project.transform(t, mode="web", xpath="//text"), ebook_chapter(t))
-        for i, part, title, t in parts
-    ]
+    pages = [(i, part, title, _project.transform(t, mode="web", xpath="//text"), ebook_chapter(t))
+             for i, part, title, t in parts]
+    if split:
+        for number, (i, *_, nodes) in enumerate(chapters(tree)):
+            pdf.mark(next(n for n in nodes if n.get(ID) == i), number)
+    source = _project.transform(pdf.prepare(tree), mode="typst", xpath="//text")
+    return path.stem, pages, pdf.make_pdf(source, header, address, words, [p[1:3] for p in pages] if split else [])
 
 
 def ebook_chapter(tree):

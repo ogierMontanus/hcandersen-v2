@@ -36,6 +36,7 @@ ODD_FILES = {"odd": ("sv.odd", "sv-custom.css"), "manuscripts_odd": ("works.odd"
 ADDRESS = '<elementSpec ident="address" mode="add"><model behaviour="block"/></elementSpec>\n</schemaSpec>'
 OLD_BASE, NEW_BASE = 'source="teipublisher.odd"', 'source="works.odd"'
 SLOW_LOOKUP = "$get(.)/ancestor::TEI//table[@rend='textcomments']//row[@xml:id=$n]"
+NOTE_CELL = "/cell[@type='data-definition']\"/>"
 LONG = 24_000  # works with more words than this get one page per chapter
 
 VERSIONS = {
@@ -53,10 +54,10 @@ GENRES = {  # the taxonomy in the TEI headers
 }
 WORDS = {
     "da": {"minutes": "min. læsning", "contents": "Indhold", "cite": "Henvis til værket", "licence": "Tekstens licens",
-           "epub": "Hent som e-bog (EPUB)", "versions": "Vælg sprog", "previous": "Forrige", "next": "Næste",
+           "epub": "Hent som e-bog (EPUB)", "pdf": "Hent som PDF", "versions": "Vælg sprog", "previous": "Forrige", "next": "Næste",
            "chapters": "Kapitler", "image": "Illustration til", "works": "værker"},
     "en": {"minutes": "min. read", "contents": "Contents", "cite": "Cite this work", "licence": "Licence of the text",
-           "epub": "Download as e-book (EPUB)", "versions": "Choose language", "previous": "Previous", "next": "Next",
+           "epub": "Download as e-book (EPUB)", "pdf": "Download as PDF", "versions": "Choose language", "previous": "Previous", "next": "Next",
            "chapters": "Chapters", "image": "Illustration for", "works": "works"},
 }
 # Old links such as /vaerker/o-t/#div0055 go on to the chapter that has the anchor
@@ -76,9 +77,13 @@ FORWARD = """<script>
 esc = html.escape
 
 
-def epub_name(slug):
+def file_name(slug, suffix):
     """Long file names cause trouble on many machines."""
-    return slug[:60].rstrip("-") + ".epub"
+    return slug[:60].rstrip("-") + suffix
+
+
+def language(text):
+    return "en" if text["kind"] == "britishEnglish" else "da"
 
 
 def load(name):
@@ -257,7 +262,7 @@ class Site:
     def work(self, slug, pages):
         """Write the page or pages of one text."""
         text = self.texts[slug]
-        lang = "en" if text["kind"] == "britishEnglish" else "da"
+        lang = language(text)
         words, path = WORDS[lang], f"vaerker/{slug}"
         title, description = f"{text['title']} – H.C. Andersen", text["incipit"] or text["title"]
         tabs = "".join(
@@ -273,7 +278,8 @@ class Site:
 <aside class="about">
 {other}<div>{text["about"]}</div>
 <details><summary>{words["cite"]}</summary><div>{text["cite"]}</div></details>
-<p><a href="{{root}}{path}/{epub_name(slug)}" download>{words["epub"]}</a></p>
+<p><a href="{{root}}{path}/{file_name(slug, ".epub")}" download>{words["epub"]}</a></p>
+<p><a href="{{root}}{path}/{file_name(slug, ".pdf")}">{words["pdf"]}</a></p>
 <p>{words["licence"]}: <a href="{esc(url)}">{esc(name)}</a></p>
 </aside>
 </div>"""
@@ -398,7 +404,10 @@ def main():
     if odd.count(OLD_BASE) != 1:
         sys.exit("sv.odd no longer extends teipublisher.odd. Update OLD_BASE in build.py.")
     odd = odd.replace(SLOW_LOOKUP, "tp:word_comment($get(.), $n)").replace(OLD_BASE, NEW_BASE)
-    odd = odd.replace("</schemaSpec>", ADDRESS)
+    if NOTE_CELL not in odd:
+        sys.exit("sv.odd makes footnotes in a new way. Update NOTE_CELL in build.py.")
+    odd = odd.replace(NOTE_CELL, NOTE_CELL.replace('"/>', '/node()"/>'))  # the text of the cell, not a table cell
+    odd = odd.replace("</schemaSpec>", ADDRESS).replace('output="print"', 'output="typst"')  # opm makes PDF with Typst
     (WORK / "odd/sv.odd").write_text(odd, encoding="utf-8")
 
     files = sorted(Path(local["works"]).glob("*.xml"))
@@ -410,13 +419,19 @@ def main():
             sys.exit(f"No such text: {', '.join(unknown)}")
         texts, files = {s: texts[s] for s in chosen}, [p for p in files if p.stem in chosen]
 
+    def address(slug):
+        return f"{config['live']}/vaerker/{slug}/"
+
     # Longest first, so that no process is left with a novel at the end
     files.sort(key=lambda p: -texts[p.stem]["words"])
     tei.start()
     site_css, book_css = tei.stylesheets()
     with (tempfile.TemporaryDirectory() as folder,
           ProcessPoolExecutor(initializer=tei.start_worker, initargs=(folder,)) as pool):
-        rendered = dict(pool.map(tei.render, files, [texts[p.stem]["words"] > LONG for p in files]))
+        headers = [texts[p.stem] for p in files]
+        results = list(pool.map(tei.render, files, [t["words"] > LONG for t in headers], headers,
+                                [address(t["slug"]) for t in headers], [WORDS[language(t)] for t in headers]))
+    rendered = {slug: pages for slug, pages, _ in results}
 
     own_css = (HERE / "assets/site.css").read_text(encoding="utf-8")
     (SITE / "assets/site.css").write_text(site_css + "\n" + own_css, encoding="utf-8", newline="\n")
@@ -428,9 +443,10 @@ def main():
     for slug, pages in rendered.items():
         site.work(slug, pages)
         site.redirect(f"en/vaerker/{slug}", f"vaerker/{slug}/")
-        words = WORDS["en" if texts[slug]["kind"] == "britishEnglish" else "da"]
-        write_epub(SITE / "vaerker" / slug / epub_name(slug), texts[slug], [(p[1], p[2], p[4]) for p in pages],
-                   book_css, f"{config['live']}/vaerker/{slug}/", words)
+        write_epub(SITE / "vaerker" / slug / file_name(slug, ".epub"), texts[slug], [(p[1], p[2], p[4]) for p in pages],
+                   book_css, address(slug), WORDS[language(texts[slug])])
+    for slug, _, data in results:
+        (SITE / "vaerker" / slug / file_name(slug, ".pdf")).write_bytes(data)
 
     for p in site.pages:
         kind = "article" if p.get("article") else "info"
