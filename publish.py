@@ -16,8 +16,8 @@ ENV = os.environ | {"GIT_INDEX_FILE": str(INDEX), "GIT_WORK_TREE": str(HERE / "_
 
 
 def git(*args):
-    return subprocess.run(["git", "-c", "core.autocrlf=false", *args], cwd=HERE / "_site", env=ENV,
-                          check=True, capture_output=True, text=True).stdout.strip()
+    return subprocess.run(["git", "-c", "core.autocrlf=false", "-c", "core.longpaths=true", *args], cwd=HERE / "_site", env=ENV,
+                          check=True, stdout=subprocess.PIPE, text=True).stdout.strip()
 
 
 subprocess.run([sys.executable, HERE / "check.py"], check=True)

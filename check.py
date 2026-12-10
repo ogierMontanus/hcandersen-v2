@@ -88,7 +88,7 @@ def check_texts(works, pages):
             errors.append(f"{slug}: not on page {dict(source - page)}, only on page {dict(page - source)}")
         if chapters:
             check_forwarding(slug, tei, entry, folder, pages)
-        check_epub(folder / f"{slug}.epub", slug, source)
+        check_epub(next(folder.glob("*.epub")), slug, source)
 
 
 def check_forwarding(slug, tei, entry, folder, pages):

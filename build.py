@@ -76,6 +76,11 @@ FORWARD = """<script>
 esc = html.escape
 
 
+def epub_name(slug):
+    """Long file names cause trouble on many machines."""
+    return slug[:60].rstrip("-") + ".epub"
+
+
 def load(name):
     path = HERE / name
     if not path.exists():
@@ -268,7 +273,7 @@ class Site:
 <aside class="about">
 {other}<div>{text["about"]}</div>
 <details><summary>{words["cite"]}</summary><div>{text["cite"]}</div></details>
-<p><a href="{{root}}{path}/{slug}.epub" download>{words["epub"]}</a></p>
+<p><a href="{{root}}{path}/{epub_name(slug)}" download>{words["epub"]}</a></p>
 <p>{words["licence"]}: <a href="{esc(url)}">{esc(name)}</a></p>
 </aside>
 </div>"""
@@ -424,7 +429,7 @@ def main():
         site.work(slug, pages)
         site.redirect(f"en/vaerker/{slug}", f"vaerker/{slug}/")
         words = WORDS["en" if texts[slug]["kind"] == "britishEnglish" else "da"]
-        write_epub(SITE / "vaerker" / slug / f"{slug}.epub", texts[slug], [(p[1], p[2], p[4]) for p in pages],
+        write_epub(SITE / "vaerker" / slug / epub_name(slug), texts[slug], [(p[1], p[2], p[4]) for p in pages],
                    book_css, f"{config['live']}/vaerker/{slug}/", words)
 
     for p in site.pages:

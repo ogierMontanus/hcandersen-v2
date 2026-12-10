@@ -12,7 +12,7 @@ The texts are TEI files. [opm](https://pypi.org/project/open-processing-model/) 
 |---|---|
 | `/vaerker/<file name>/` | One text. The address is the name of its TEI file without `.xml` |
 | `/vaerker/<file name>/<xml:id>/` | One chapter. Only works of more than 24,000 words are divided; the address above then shows their contents |
-| `/vaerker/<file name>/<file name>.epub` | The text as an e-book |
+| `/vaerker/<file name>/<file name>.epub` | The text as an e-book, with a file name of at most 60 characters |
 | `/vaerker/`, `/en/works/` | Lists of all works and of the English translations |
 | `/works.json` | The same information as data: titles, years, genres, themes, versions and sections |
 
