@@ -3,8 +3,11 @@
 # Folder with the TEI files, one per text
 works = "/path/to/sv-data/data/works"
 
-# Folder with sv.odd, teipublisher.odd, tei_simplePrint.odd and sv-custom.css
+# Folder with sv.odd and sv-custom.css
 odd = "/path/to/sv/resources/odd"
+
+# Folder with works.odd
+manuscripts_odd = "/path/to/andersen-data/opm/odd"
 
 # Folders and zip files searched for images, in this order
 images = [

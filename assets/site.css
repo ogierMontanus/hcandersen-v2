@@ -100,6 +100,8 @@ cite { font: .95rem var(--sans); }
 .text .tei-front1 { padding: 1.5rem; border: 1px solid var(--line); margin-bottom: 3rem; }
 .text .tei-div2 { margin-left: clamp(0rem, 8vw, 6rem); }
 .text .tei-performance1 { padding-top: 3rem; }
+.text .tei-address { margin: 2em; }
+.text .tei-table { font-size: smaller; background: #f0f0f0; }
 .contents h1 { margin: 1rem 0 .5rem; font-size: clamp(1.8rem, 5vw, 2.6rem); font-weight: 500; }
 .contents h2 { margin-top: 2rem; font-weight: 500; }
 .contents ol { padding: 0; list-style: none; }

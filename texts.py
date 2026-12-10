@@ -173,11 +173,20 @@ def start_worker(folder):
 
 def stylesheets():
     """The styles that belong to opm's output: for the site and for e-books."""
+    from opm.resources import ensure_packaged_odd_dir
     sample = etree.fromstring(f'<TEI xmlns="{TEI[1:-1]}"><text><body><p/></body></text></TEI>')
     book = zipfile.ZipFile(io.BytesIO(_project.transform(sample.getroottree(), mode="epub")))
     css = next(n for n in book.namelist() if n.endswith(".css"))
-    return [re.sub(r"\n\s*\n+", "\n", re.sub(r"/\*.*?\*/", "", c, flags=re.S))
-            for c in (_project.module("web").ODD_GENERATED_CSS, book.read(css).decode("utf-8"))]
+    # opm's general styles would set all speakers, stage directions and
+    # highlighted words in italics. The edition has its own rules for them.
+    general = (ensure_packaged_odd_dir() / "tp.css").read_text(encoding="utf-8").strip()
+    out = []
+    for sheet in (_project.module("web").ODD_GENERATED_CSS, book.read(css).decode("utf-8")):
+        if general not in sheet:
+            raise SystemExit("opm's general styles have changed. Update stylesheets() in texts.py.")
+        sheet = re.sub(r"/\*.*?\*/", "", sheet.replace(general, ""), flags=re.S)
+        out.append(re.sub(r"\n\s*\n+", "\n", sheet))
+    return out
 
 
 def render(path, split):

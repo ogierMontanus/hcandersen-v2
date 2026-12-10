@@ -29,7 +29,12 @@ from ebook import write_epub
 HERE = Path(__file__).parent
 WORK, SITE = HERE / ".build", HERE / "_site"
 WRITTEN = {".html", ".css", ".svg", ".webp", ".json", ".epub", ".pdf", ""}
-ODD_FILES = ("sv.odd", "teipublisher.odd", "tei_simplePrint.odd", "sv-custom.css")
+# The edition's own rules (sv.odd) are laid on top of works.odd from andersen-data,
+# which extends the teipublisher.odd that comes with opm. Both data sets share that base.
+ODD_FILES = {"odd": ("sv.odd", "sv-custom.css"), "manuscripts_odd": ("works.odd",)}
+# The only rule the edition needs that neither of them has
+ADDRESS = '<elementSpec ident="address" mode="add"><model behaviour="block"/></elementSpec>\n</schemaSpec>'
+OLD_BASE, NEW_BASE = 'source="teipublisher.odd"', 'source="works.odd"'
 SLOW_LOOKUP = "$get(.)/ancestor::TEI//table[@rend='textcomments']//row[@xml:id=$n]"
 LONG = 24_000  # works with more words than this get one page per chapter
 
@@ -379,12 +384,17 @@ def main():
     (SITE / "assets").mkdir()
     (SITE / ".nojekyll").touch()
 
-    for name in ODD_FILES:
-        shutil.copy(Path(local["odd"]) / name, WORK / "odd")
+    for folder, names in ODD_FILES.items():
+        for name in names:
+            shutil.copy(Path(local[folder]) / name, WORK / "odd")
     odd = (WORK / "odd/sv.odd").read_text(encoding="utf-8")
     if SLOW_LOOKUP not in odd:
         sys.exit("sv.odd looks up word comments in a new way. Update SLOW_LOOKUP in build.py.")
-    (WORK / "odd/sv.odd").write_text(odd.replace(SLOW_LOOKUP, "tp:word_comment($get(.), $n)"), encoding="utf-8")
+    if odd.count(OLD_BASE) != 1:
+        sys.exit("sv.odd no longer extends teipublisher.odd. Update OLD_BASE in build.py.")
+    odd = odd.replace(SLOW_LOOKUP, "tp:word_comment($get(.), $n)").replace(OLD_BASE, NEW_BASE)
+    odd = odd.replace("</schemaSpec>", ADDRESS)
+    (WORK / "odd/sv.odd").write_text(odd, encoding="utf-8")
 
     files = sorted(Path(local["works"]).glob("*.xml"))
     texts = {p.stem: tei.read_header(p) for p in files}

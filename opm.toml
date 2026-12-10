@@ -2,7 +2,15 @@
 
 [transform]
 odd = ".build/odd/sv.odd"
-xpath_extensions = ["xpath_comments"]
+xpath_extensions = ["xpath_comments", "opm.runtime.common_xpath_functions"]
+
+# Settings that opm's teipublisher.odd expects, as in andersen-data
+[transform.namespaces]
+global = "http://teipublisher.com/global"
+
+[transform.variables.global]
+register-root = "urn:registers"
+address-by-id = false
 
 [transform.web]
 webcomponents = false

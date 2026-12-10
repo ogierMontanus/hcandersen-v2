@@ -6,7 +6,7 @@ A light, static version of [hcandersen.dk](https://hcandersen.dk/) for GitHub Pa
 
 ## How it works
 
-The texts are TEI files. [opm](https://pypi.org/project/open-processing-model/) from e-editiones turns them into HTML and e-books with the edition's own ODD, and `build.py` adds the pages around them. Titles, years, genres and links between versions come from the TEI headers.
+The texts are TEI files. [opm](https://pypi.org/project/open-processing-model/) from e-editiones turns them into HTML and e-books with the edition's own rules (ODD), and `build.py` adds the pages around them. Titles, years, genres and links between versions come from the TEI headers.
 
 | Address | Content |
 |---|---|
@@ -18,7 +18,9 @@ The texts are TEI files. [opm](https://pypi.org/project/open-processing-model/) 
 
 Links to a place in a long work, such as `/vaerker/o-t/#div0055`, go on to the right chapter. This needs a few lines of JavaScript on the contents page, the only script on the site.
 
-The TEI files, the ODD and the original images are not in this repository.
+Two ODDs are combined. `works.odd` from the manuscript edition (andersen-data) is the base, and `sv.odd` adds what only these texts have, such as word comments, plays and illustrations. `build.py` joins copies of them in `.build/odd`; the originals are not changed.
+
+The TEI files, the ODDs and the original images are not in this repository.
 
 | File | Purpose |
 |---|---|
@@ -36,7 +38,7 @@ The TEI files, the ODD and the original images are not in this repository.
 
 ## Build
 
-You need Python 3.12 or later, [ImageMagick](https://imagemagick.org/) and access to the TEI files and the ODD.
+You need Python 3.12 or later, [ImageMagick](https://imagemagick.org/) and access to the TEI files and the ODDs.
 
 1. `pip install -r requirements.txt`
 2. Copy `local.example.toml` to `local.toml` and fill in your paths. Git ignores `local.toml`.
