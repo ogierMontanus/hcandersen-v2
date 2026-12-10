@@ -2,7 +2,7 @@
 
 A light, static version of [hcandersen.dk](https://hcandersen.dk/) for GitHub Pages. No database and no server code.
 
-**Status:** test site with all 939 texts (620 works, many also in modern Danish and English), the articles and the English pages. Filtering of the list of works is still to come.
+**Status:** test site with all 939 texts (620 works, many also in modern Danish and English), the articles and the English pages. The list of works can be filtered by genre, theme and words in the titles.
 
 ## How it works
 
@@ -10,14 +10,17 @@ The texts are TEI files. [opm](https://pypi.org/project/open-processing-model/) 
 
 | Address | Content |
 |---|---|
-| `/vaerker/<file name>/` | One text. The address is the name of its TEI file without `.xml` |
+| `/vaerker/<file name>/` | One text. The address is the name of its TEI file without `.xml`, or the short address in `site.toml` if the name is longer than 60 characters. The long one forwards |
 | `/vaerker/<file name>/<xml:id>/` | One chapter. Only works of more than 24,000 words are divided; the address above then shows their contents |
-| `/vaerker/<file name>/<file name>.epub` | The text as an e-book, with a file name of at most 60 characters |
+| `/vaerker/<file name>/<file name>.epub` | The text as an e-book |
 | `/vaerker/<file name>/<file name>.pdf` | The text as a PDF file (A5) with the word comments as footnotes |
-| `/vaerker/`, `/en/works/` | Lists of all works and of the English translations |
+| `/vaerker/`, `/en/works/` | Lists of all works and of the English translations, with a filter |
+| `/vaerker/?genre=tale&theme=tro&searchValue=klokke&sort=-popularity` | A filtered list. The parameters are those of the old site, so old links still work |
 | `/works.json` | The same information as data: titles, years, genres, themes, versions and sections |
 
-Links to a place in a long work, such as `/vaerker/o-t/#div0055`, go on to the right chapter. This needs a few lines of JavaScript on the contents page, the only script on the site.
+Links to a place in a long work, such as `/vaerker/o-t/#div0055`, go on to the right chapter. This needs a few lines of JavaScript on the contents page. The only other script is the filter (`assets/filter.js`, without libraries); without it the whole list is shown.
+
+Themes come from the keywords in the TEI headers. `THEMES` in `build.py` gives their names in Danish and English. A text without keywords gets those of its other versions.
 
 Two ODDs are combined. `works.odd` from the manuscript edition (andersen-data) is the base, and `sv.odd` adds what only these texts have, such as word comments, plays and illustrations. `build.py` joins copies of them in `.build/odd`; the originals are not changed.
 
@@ -27,10 +30,10 @@ The TEI files, the ODDs and the original images are not in this repository.
 
 | File | Purpose |
 |---|---|
-| `site.toml` | The editorial pages, alternative titles and old addresses |
+| `site.toml` | The editorial pages, alternative titles, short addresses and old addresses |
 | `content/` | Text of the editorial pages |
 | `templates/` | Header, menu and footer, in Danish and English, and the look of the PDF files (`text.typ.tpl`) |
-| `assets/` | Stylesheet and logo |
+| `assets/` | Stylesheet, logo and filter |
 | `opm.toml` | Settings for opm |
 | `build.py` | Builds the site into `_site/` |
 | `texts.py` | Reads the TEI files, divides long works and runs opm |
@@ -52,7 +55,7 @@ You need Python 3.12 or later, [ImageMagick](https://imagemagick.org/) and acces
 
 `check.py` stops with an error if a link or image is broken, if a page, e-book or PDF file has lost words compared with its TEI file, if texts are missing, or if private material has ended up in `_site/`.
 
-To add a text, put its TEI file in the folder named in `local.toml` and build again.
+To add a text, put its TEI file in the folder named in `local.toml` and build again. If its name is longer than 60 characters, the build asks for a short address.
 
 ## Publish
 

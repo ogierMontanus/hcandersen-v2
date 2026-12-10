@@ -66,9 +66,15 @@ def check_links(pages):
                 errors.append(f"{name}: loads {src} from another site")
 
 
-def check_texts(works, pages):
+def check_texts(works, short, pages):
     """Every word of the TEI text must be on its page or chapter pages, and no others."""
     folders = {p.name: p for p in (SITE / "vaerker").iterdir() if p.is_dir()}
+    for name, slug in short.items():  # the file name must lead to the short address
+        page = folders.pop(name, None)
+        if page and f'url=../../vaerker/{slug}/"' not in (page / "index.html").read_text(encoding="utf-8"):
+            errors.append(f"{name}: does not forward to {slug}")
+        if slug in folders:
+            folders[name] = folders.pop(slug)
     if missing := {f.stem for f in works} ^ set(folders):
         errors.append(f"not a complete build: {len(missing)} of {len(works)} texts are missing or unknown")
     for file in (f for f in works if f.stem in folders):
@@ -168,11 +174,12 @@ def main():
     files = [f for f in SITE.rglob("*") if f.is_file()]
     pages = {f.resolve(): html.fromstring(f.read_bytes().decode("utf-8")) for f in files if f.suffix == ".html"}
     check_links(pages)
-    check_texts(sorted(Path(local["works"]).glob("*.xml")), pages)
+    config = tomllib.loads((HERE / "site.toml").read_text(encoding="utf-8"))
+    check_texts(sorted(Path(local["works"]).glob("*.xml")), config["short_addresses"], pages)
     for f in files:
-        if f.suffix not in {".html", ".css", ".svg", ".webp", ".json", ".epub", ".pdf", ""}:
+        if f.suffix not in {".html", ".css", ".svg", ".webp", ".json", ".epub", ".pdf", ".js", ""}:
             errors.append(f"unexpected file {f.relative_to(SITE)}")
-        if f.suffix in {".html", ".css", ".svg", ".json"}:
+        if f.suffix in {".html", ".css", ".svg", ".json", ".js"}:
             leaks(f.relative_to(SITE), f.read_text(encoding="utf-8"))
 
     css = len(gzip.compress((SITE / "assets/site.css").read_bytes()))

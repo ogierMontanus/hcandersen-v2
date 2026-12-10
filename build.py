@@ -28,7 +28,7 @@ from ebook import write_epub
 
 HERE = Path(__file__).parent
 WORK, SITE = HERE / ".build", HERE / "_site"
-WRITTEN = {".html", ".css", ".svg", ".webp", ".json", ".epub", ".pdf", ""}
+WRITTEN = {".html", ".css", ".svg", ".webp", ".json", ".epub", ".pdf", ".js", ""}
 # The edition's own rules (sv.odd) are laid on top of works.odd from andersen-data,
 # which extends the teipublisher.odd that comes with opm. Both data sets share that base.
 ODD_FILES = {"odd": ("sv.odd", "sv-custom.css"), "manuscripts_odd": ("works.odd",)}
@@ -52,13 +52,38 @@ GENRES = {  # the taxonomy in the TEI headers
     "play": ("Skuespil", "Plays"),
     "mix": ("Blandinger", "Genre mixes"),
 }
+THEMES = {  # the keywords in the TEI headers, and older names found in some files and links
+    "barnelogik": ("Barnelogik", "Childhood", "childhood"),
+    "fortiden": ("Fortiden", "History", "history"),
+    "humor": ("Humor", "Humour", "humour"),
+    "kaerlighed": ("Kærlighed", "Love", "love"),
+    "kunst": ("Kunst", "Art", "art kunsten"),
+    "livsforloeb": ("Livsforløb", "Life stories", "life-stories livsforløb livsforlob"),
+    "natur": ("Natur", "Nature", "nature"),
+    "remser": ("Remser", "Rhymes", "rhymes"),
+    "samfundsforhold": ("Samfundsforhold", "Society", "society"),
+    "steder": ("Steder", "Places", "places"),
+    "teknik": ("Teknik", "Technology", "technology teknik-og-fremskridt"),
+    "tingseventyr": ("Tingseventyr", "It-narratives", "it-narratives"),
+    "tro": ("Tro", "Faith", "faith"),
+    "trylleeventyr": ("Trylleeventyr", "Magic", "magic"),
+    "uhygge": ("Uhygge", "Spooky", "spooky"),
+}
 WORDS = {
     "da": {"minutes": "min. læsning", "contents": "Indhold", "cite": "Henvis til værket", "licence": "Tekstens licens",
            "epub": "Hent som e-bog (EPUB)", "pdf": "Hent som PDF", "versions": "Vælg sprog", "previous": "Forrige", "next": "Næste",
-           "chapters": "Kapitler", "image": "Illustration til", "works": "værker"},
+           "chapters": "Kapitler", "image": "Illustration til", "works": "værker",
+           "search": "Søg i titler og eventyrenes første linjer", "genre": "Genre", "all_genres": "Alle genrer",
+           "theme": "Tema (kun eventyr)", "all_themes": "Alle temaer", "sort": "Sortér efter", "by_title": "Titel",
+           "by_year": "År", "by_popularity": "Popularitet", "reset": "Nulstil",
+           "some": "Viser %1 af %2 værker", "none": "Ingen værker passer til dit valg"},
     "en": {"minutes": "min. read", "contents": "Contents", "cite": "Cite this work", "licence": "Licence of the text",
            "epub": "Download as e-book (EPUB)", "pdf": "Download as PDF", "versions": "Choose language", "previous": "Previous", "next": "Next",
-           "chapters": "Chapters", "image": "Illustration for", "works": "works"},
+           "chapters": "Chapters", "image": "Illustration for", "works": "works",
+           "search": "Search in titles and first lines", "genre": "Genre", "all_genres": "All genres",
+           "theme": "Theme", "all_themes": "All themes", "sort": "Sort by", "by_title": "Title",
+           "by_year": "Year", "by_popularity": "Popularity", "reset": "Reset",
+           "some": "Showing %1 of %2 tales", "none": "No tales match your choice"},
 }
 # Old links such as /vaerker/o-t/#div0055 go on to the chapter that has the anchor
 FORWARD = """<script>
@@ -75,11 +100,6 @@ FORWARD = """<script>
 </script>"""
 
 esc = html.escape
-
-
-def file_name(slug, suffix):
-    """Long file names cause trouble on many machines."""
-    return slug[:60].rstrip("-") + suffix
 
 
 def language(text):
@@ -115,6 +135,31 @@ def add_other_titles(texts, also_known_as):
             for title in titles:
                 if title and plain(title) not in map(plain, [text["title"], *text["other_titles"]]):
                     text["other_titles"].append(title)
+
+
+def add_themes(texts):
+    """Use one name for each theme. A text without themes gets those of its other versions."""
+    names = {n: theme for theme, (*_, others) in THEMES.items() for n in (theme, *others.split())}
+    found = {slug: sorted({names.get(t.replace(" ", "-"), "") for t in text["themes"]}) for slug, text in texts.items()}
+    if unknown := [slug for slug, themes in found.items() if "" in themes]:
+        sys.exit(f"Unknown theme in {', '.join(unknown)}. Add it to THEMES in build.py.")
+    for slug, text in texts.items():
+        text["themes"] = found[slug] or next((found[s] for s in text["versions"].values() if found[s]), [])
+
+
+def shorten(texts, short):
+    """Give texts with long file names their short web address. Returns the texts by address."""
+    if unknown := set(short) - set(texts):
+        sys.exit(f"short_addresses in site.toml names unknown texts: {', '.join(unknown)}")
+    out = {}
+    for name, text in texts.items():
+        slug = short.get(name, name)
+        if len(slug) > 60 or not re.fullmatch(r"[\w-]+", slug):
+            sys.exit(f"{name} needs an address of at most 60 characters under short_addresses in site.toml")
+        if slug.lower() in map(str.lower, set(texts) - {name}) or slug in out:
+            sys.exit(f"Two texts have the address {slug}")
+        out[slug] = text | {"file": name, "slug": slug, "versions": {k: short.get(s, s) for k, s in text["versions"].items()}}
+    return out
 
 
 # --- Images -----------------------------------------------------------------
@@ -204,12 +249,13 @@ class Site:
         (SITE / path / "index.html").write_text(page, encoding="utf-8", newline="\n")
 
     def redirect(self, path, target):
-        """A page that only sends the reader on to another address on the site."""
+        """A page that only sends the reader on to another address on the site, and to the same place in it."""
         url = "../" * len(path.split("/")) + target
         (SITE / path).mkdir(parents=True, exist_ok=True)
         (SITE / path / "index.html").write_text(
             f'<!DOCTYPE html>\n<meta charset="utf-8">\n<title>hcandersen.dk</title>\n<meta name="robots" content="noindex">\n'
-            f'<meta http-equiv="refresh" content="0; url={url}">\n<a href="{url}">hcandersen.dk/{target}</a>\n',
+            f'<script>location.replace("{url}" + location.hash)</script>\n'
+            f'<noscript><meta http-equiv="refresh" content="0; url={url}"></noscript>\n<a href="{url}">hcandersen.dk/{target}</a>\n',
             encoding="utf-8", newline="\n")
 
     def content(self, name):
@@ -219,6 +265,9 @@ class Site:
         def link(m):
             path, rest = m[1], m[2]
             slug = path.removeprefix("/vaerker/").strip("/")
+            if slug in self.config["short_addresses"]:
+                slug = self.config["short_addresses"][slug]
+                path = f"/vaerker/{slug}/"
             if slug in self.anchors and rest[1:] in self.anchors[slug]:
                 chapter = self.chapters[slug][self.anchors[slug][rest[1:]]]
                 return f'href="{{root}}vaerker/{slug}/{chapter}/{rest}"'
@@ -278,8 +327,8 @@ class Site:
 <aside class="about">
 {other}<div>{text["about"]}</div>
 <details><summary>{words["cite"]}</summary><div>{text["cite"]}</div></details>
-<p><a href="{{root}}{path}/{file_name(slug, ".epub")}" download>{words["epub"]}</a></p>
-<p><a href="{{root}}{path}/{file_name(slug, ".pdf")}">{words["pdf"]}</a></p>
+<p><a href="{{root}}{path}/{slug}.epub" download>{words["epub"]}</a></p>
+<p><a href="{{root}}{path}/{slug}.pdf">{words["pdf"]}</a></p>
 <p>{words["licence"]}: <a href="{esc(url)}">{esc(name)}</a></p>
 </aside>
 </div>"""
@@ -353,15 +402,43 @@ class Site:
         out = []
         for t in sorted(items, key=alphabetical):
             facts, others = esc(self.facts(t, lang, genre=False)), self.others(t, lang)
-            out.append(f'<li><a href="{{root}}vaerker/{t["slug"]}/">{esc(t["title"])}</a>{self.also(t)}'
-                       f' <small>{" · ".join(f for f in (facts, others) if f)}</small></li>')
-        return '<ul class="list">\n' + "\n".join(out) + "\n</ul>"
+            original = self.texts.get(t["versions"].get("originalDanish"), t)
+            # For the filter: also find Danish texts by their English title and the other way round
+            other = self.texts.get(t["versions"].get("britishEnglish" if lang == "da" else "originalDanish"), t)
+            data = {"year": t["year"] or original["year"], "popularity": t["popularity"] or original["popularity"],
+                    "also": other["title"] if other is not t else ""}
+            data = "".join(f' data-{k}="{esc(str(v))}"' for k, v in data.items() if v)
+            first = f'<q hidden>{esc(t["incipit"])}</q>' if t["incipit"] else ""
+            out.append(f'<li data-themes="{" ".join(t["themes"])}"{data}><a href="{{root}}vaerker/{t["slug"]}/">{esc(t["title"])}</a>'
+                       f'{self.also(t)} <small>{" · ".join(f for f in (facts, others) if f)}</small>{first}</li>')
+        return f'<ul class="list" data-genre="{items[0]["genre"] if items else ""}">\n' + "\n".join(out) + "\n</ul>"
+
+    def filter(self, items, lang="da"):
+        """The form above a list of works. assets/filter.js shows it and makes it work."""
+        words, en = WORDS[lang], lang == "en"
+
+        def menu(name, label, options):
+            options = "".join(f'<option value="{v}"{f" data-also={chr(34)}{also}{chr(34)}" if also else ""}>{text}</option>'
+                              for v, text, also in options)
+            return f'<label>{label}<select name="{name}">{options}</select></label>\n'
+
+        genres = [(g, names[en], "") for g, names in GENRES.items() if any(t["genre"] == g for t in items)]
+        themes = [(k, v[en], v[2]) for k, v in THEMES.items() if any(k in t["themes"] for t in items)]
+        themes.sort(key=lambda t: t[1])
+        return (f'<form class="filter" role="search" hidden>\n'
+                f'<label class="wide">{words["search"]}<input type="search" name="searchValue" autocomplete="off"></label>\n'
+                + (menu("genre", words["genre"], [("", words["all_genres"], ""), *genres]) if len(genres) > 1 else "")
+                + menu("theme", words["theme"], [("", words["all_themes"], ""), *themes])
+                + menu("sort", words["sort"], [("title", words["by_title"], ""), ("year", words["by_year"], ""),
+                                               ("-popularity", words["by_popularity"], "")])
+                + f'<p><span role="status" data-some="{words["some"]}" data-none="{words["none"]}"></span> '
+                  f'<button type="reset" hidden>{words["reset"]}</button></p>\n</form>\n')
 
     def genres(self, works, lang="da"):
         out = []
         for g, names in GENRES.items():
             if count := sum(t["genre"] == g for t in works):
-                out.append(f'<li class="card"><h3><a href="{{root}}vaerker/#{g}">{names[lang == "en"]}</a></h3>\n'
+                out.append(f'<li class="card"><h3><a href="{{root}}vaerker/?genre={g}">{names[lang == "en"]}</a></h3>\n'
                            f'<p class="facts">{count} {WORDS[lang]["works"]}</p></li>')
         return '<ul class="cards">\n' + "\n".join(out) + "\n</ul>"
 
@@ -379,7 +456,7 @@ def works_json(texts):
     for slug, t in texts.items():
         if t["kind"] == "originalDanish":
             versions = {k: {f: texts[s][f] for f in keep if texts[s][f]} for k, s in t["versions"].items() if s in texts}
-            out.append({"slug": slug, "genre": t["genre"], "themes": t["themes"],
+            out.append({"slug": slug, "file": t["file"], "genre": t["genre"], "themes": t["themes"],
                         "other_titles": t["other_titles"], "versions": versions})
     return json.dumps(out, ensure_ascii=False, separators=(",", ":"))
 
@@ -414,39 +491,46 @@ def main():
     texts = {p.stem: tei.read_header(p) for p in files}
     problems = tei.link_versions(texts)
     add_other_titles(texts, config["also_known_as"])
-    if chosen := sys.argv[1:]:
-        if unknown := set(chosen) - set(texts):
+    add_themes(texts)
+    texts = shorten(texts, config["short_addresses"])
+    if chosen := set(sys.argv[1:]):
+        if unknown := chosen - {p.stem for p in files}:
             sys.exit(f"No such text: {', '.join(unknown)}")
-        texts, files = {s: texts[s] for s in chosen}, [p for p in files if p.stem in chosen]
+        texts = {s: t for s, t in texts.items() if t["file"] in chosen}
 
-    def address(slug):
-        return f"{config['live']}/vaerker/{slug}/"
+    def address(text):
+        """For e-books and PDF files. The file name works both on the live site and here, where it may forward."""
+        return f"{config['live']}/vaerker/{text['file']}/"
 
     # Longest first, so that no process is left with a novel at the end
-    files.sort(key=lambda p: -texts[p.stem]["words"])
+    headers = sorted(texts.values(), key=lambda t: -t["words"])
+    paths = {p.stem: p for p in files}
     tei.start()
     site_css, book_css = tei.stylesheets()
     with (tempfile.TemporaryDirectory() as folder,
           ProcessPoolExecutor(initializer=tei.start_worker, initargs=(folder,)) as pool):
-        headers = [texts[p.stem] for p in files]
-        results = list(pool.map(tei.render, files, [t["words"] > LONG for t in headers], headers,
-                                [address(t["slug"]) for t in headers], [WORDS[language(t)] for t in headers]))
+        results = list(pool.map(tei.render, [paths[t["file"]] for t in headers], [t["words"] > LONG for t in headers], headers,
+                                [address(t) for t in headers], [WORDS[language(t)] for t in headers]))
     rendered = {slug: pages for slug, pages, _ in results}
 
     own_css = (HERE / "assets/site.css").read_text(encoding="utf-8")
     (SITE / "assets/site.css").write_text(site_css + "\n" + own_css, encoding="utf-8", newline="\n")
-    shutil.copy(HERE / "assets/logo.svg", SITE / "assets")
+    for name in ("logo.svg", "filter.js"):
+        shutil.copy(HERE / "assets" / name, SITE / "assets")
     (SITE / "works.json").write_text(works_json(texts), encoding="utf-8")
 
     images = Images(local["images"])
     site = Site(config, texts, rendered, images)
     for slug, pages in rendered.items():
         site.work(slug, pages)
-        site.redirect(f"en/vaerker/{slug}", f"vaerker/{slug}/")
-        write_epub(SITE / "vaerker" / slug / file_name(slug, ".epub"), texts[slug], [(p[1], p[2], p[4]) for p in pages],
-                   book_css, address(slug), WORDS[language(texts[slug])])
+        name = texts[slug]["file"]
+        site.redirect(f"en/vaerker/{name}", f"vaerker/{slug}/")
+        if name != slug:
+            site.redirect(f"vaerker/{name}", f"vaerker/{slug}/")
+        write_epub(SITE / "vaerker" / slug / f"{slug}.epub", texts[slug], [(p[1], p[2], p[4]) for p in pages],
+                   book_css, address(texts[slug]), WORDS[language(texts[slug])])
     for slug, _, data in results:
-        (SITE / "vaerker" / slug / file_name(slug, ".pdf")).write_bytes(data)
+        (SITE / "vaerker" / slug / f"{slug}.pdf").write_bytes(data)
 
     for p in site.pages:
         kind = "article" if p.get("article") else "info"
@@ -467,9 +551,11 @@ def main():
 
     groups = {g: [t for t in danish if t["genre"] == g] for g in GENRES}
     jump = '<p class="jump">' + " ".join(f'<a href="#{g}">{GENRES[g][0]}</a>' for g, ts in groups.items() if ts) + "</p>\n"
+    script = '\n<script src="{root}assets/filter.js"></script>'
     site.write("vaerker", "Værker – hcandersen.dk", "H.C. Andersens værker", section(
         "Oversigt over forfatterskabet", "Udforsk H.C. Andersens værker",
-        jump + "\n".join(f'<h2 id="{g}">{GENRES[g][0]}</h2>\n{site.rows(ts)}' for g, ts in groups.items() if ts)))
+        site.filter(danish) + jump + "\n".join(f'<h2 id="{g}">{GENRES[g][0]}</h2>\n{site.rows(ts)}' for g, ts in groups.items() if ts)
+        + script))
     site.write("alle-vaerker", "Alle værker – hcandersen.dk", "Alle H.C. Andersens værker efter genre", section(
         "Alle værker", "Gå på opdagelse blandt alle H.C. Andersens værker", site.genres(danish)))
     site.write("artikler", "Artikler – hcandersen.dk", "Artikler om H.C. Andersens værker", section(
@@ -481,7 +567,8 @@ def main():
         section("Artikler", "Dyk ned i forfatterskabet", site.articles(), 2, panel=True)]))
 
     site.write("en/works", "Tales – hcandersen.dk", "Hans Christian Andersen’s fairy tales and stories in English", section(
-        "Fairy tales and stories", "All fairy tales and stories in English", site.rows(english, "en")), "en")
+        "Fairy tales and stories", "All fairy tales and stories in English",
+        site.filter(english, "en") + site.rows(english, "en") + script), "en")
     site.write("en/all-works", "All works – hcandersen.dk", "All works by Hans Christian Andersen, in Danish", section(
         "All works (Danish)", "Explore all works by Hans Christian Andersen", site.genres(danish, "en")), "en")
     site.write("en", "hcandersen.dk", "Read Hans Christian Andersen’s fairy tales and stories in English", "\n".join([

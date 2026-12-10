@@ -192,7 +192,7 @@ def stylesheets():
 
 
 def render(path, split, header, address, words):
-    """Render one text. Returns its pages (id, part, title, web HTML and e-book XHTML) and its PDF."""
+    """Render one text. Returns its address, its pages (id, part, title, web HTML and e-book XHTML) and its PDF."""
     tree = parse(path)
     if split:
         pages = chapters(tree)
@@ -206,7 +206,7 @@ def render(path, split, header, address, words):
         for number, (i, *_, nodes) in enumerate(chapters(tree)):
             pdf.mark(next(n for n in nodes if n.get(ID) == i), number)
     source = _project.transform(pdf.prepare(tree), mode="typst", xpath="//text")
-    return path.stem, pages, pdf.make_pdf(source, header, address, words, [p[1:3] for p in pages] if split else [])
+    return header["slug"], pages, pdf.make_pdf(source, header, address, words, [p[1:3] for p in pages] if split else [])
 
 
 def ebook_chapter(tree):
