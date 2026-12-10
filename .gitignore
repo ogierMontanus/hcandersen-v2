@@ -1,3 +1,13 @@
-node_modules
-_site
-.cache
+# Generated
+_site/
+.build/
+__pycache__/
+
+# Local paths and private source material: never commit
+local.toml
+private/
+*.sql
+*.gz
+*.zip
+*.xml
+.env*

@@ -1,0 +1,16 @@
+# Copy to local.toml (ignored by git) and fill in the paths on your machine.
+
+# The opm program. "opm" is enough if it is on your PATH.
+opm = "opm"
+
+# Folder with the TEI files, one per text
+works = "/path/to/sv-data/data/works"
+
+# Folder with sv.odd, teipublisher.odd, tei_simplePrint.odd and sv-custom.css
+odd = "/path/to/sv/resources/odd"
+
+# Folders and zip files searched for images, in this order
+images = [
+  "/path/to/sv-data/data/images",
+  "/path/to/uploads.zip",
+]

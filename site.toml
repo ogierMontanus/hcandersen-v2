@@ -1,0 +1,36 @@
+# What the site contains. Slugs are the TEI file names and must not be changed.
+
+# Links to pages that are not built here yet go to the live site.
+live = "https://hcandersen.dk"
+
+# Shown at the top of every page; set to "" to remove
+notice = 'Testudgave med få udvalgte tekster. Hele forfatterskabet findes på <a href="https://hcandersen.dk/">hcandersen.dk</a>.'
+
+# Ask search engines to stay away while this is a test site
+noindex = true
+
+texts = [
+  "keiserens-nye-klaeder",
+  "keiserens-nye-klaeder_modern",
+  "17_The-Emperors-New-Clothes",
+  "den-lille-havfrue",
+  "den-lille-havfrue_modern",
+  "16_The-Little-Mermaid",
+  "fyrtoeiet",
+  "fyrtoeiet_modern",
+  "6_The-Tinder-Box",
+  "liden-kirsten",
+  "aarets-tolv-maaneder-tegnede-med-blaek-og-pen",
+]
+
+[[pages]]
+slug = "om"
+title = "Om sitet"
+description = "Om hcandersen.dk: hvem, hvordan og hvilke vilkår?"
+
+[[pages]]
+slug = "hcandersen-julen"
+title = "H.C. Andersen og julen"
+description = "Vidste du, at H.C. Andersen elskede at fejre jul?"
+article = true
+image = "Hans-Tegner-Grantraeet.jpg"
