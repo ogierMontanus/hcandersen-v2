@@ -197,6 +197,9 @@ def card(text, texts, images, root):
 
 def main():
     site, local = load("site.toml"), load("local.toml")
+    written = {".html", ".css", ".svg", ".webp", ""}
+    if others := [f for f in SITE.rglob("*") if f.is_file() and f.suffix not in written]:
+        sys.exit(f"_site/ is emptied by every build. Move your own files out first, e.g. {others[0]}")
     for d in (WORK, SITE):
         if d.exists():
             shutil.rmtree(d)
