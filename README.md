@@ -1,23 +1,36 @@
 # hcandersen.dk as a static site
 
-A light, static version of [hcandersen.dk](https://hcandersen.dk/) for GitHub Pages. No database, no server code and no JavaScript.
+A light, static version of [hcandersen.dk](https://hcandersen.dk/) for GitHub Pages. No database and no server code.
 
-**Status:** test site with 11 texts and 2 editorial pages. Links to anything not built here go to hcandersen.dk.
+**Status:** test site with all 939 texts (620 works, many also in modern Danish and English), the articles and the English pages. Filtering of the list of works and PDF files are still to come.
 
 ## How it works
 
-The texts are TEI files. [opm](https://pypi.org/project/open-processing-model/) from e-editiones turns them into HTML with the edition's own ODD, and `build.py` adds the page around them. Titles, years, genres and links between versions come from the TEI headers. A text's file name is its address: `keiserens-nye-klaeder.xml` becomes `/vaerker/keiserens-nye-klaeder/`.
+The texts are TEI files. [opm](https://pypi.org/project/open-processing-model/) from e-editiones turns them into HTML and e-books with the edition's own ODD, and `build.py` adds the pages around them. Titles, years, genres and links between versions come from the TEI headers.
+
+| Address | Content |
+|---|---|
+| `/vaerker/<file name>/` | One text. The address is the name of its TEI file without `.xml` |
+| `/vaerker/<file name>/<xml:id>/` | One chapter. Only works of more than 24,000 words are divided; the address above then shows their contents |
+| `/vaerker/<file name>/<file name>.epub` | The text as an e-book |
+| `/vaerker/`, `/en/works/` | Lists of all works and of the English translations |
+| `/works.json` | The same information as data: titles, years, genres, themes, versions and sections |
+
+Links to a place in a long work, such as `/vaerker/o-t/#div0055`, go on to the right chapter. This needs a few lines of JavaScript on the contents page, the only script on the site.
 
 The TEI files, the ODD and the original images are not in this repository.
 
 | File | Purpose |
 |---|---|
-| `site.toml` | Which texts and pages to build |
-| `content/` | Text of the front page, "Om sitet" and the articles |
-| `templates/page.html` | Header, menu and footer for all pages |
+| `site.toml` | The editorial pages, alternative titles and old addresses |
+| `content/` | Text of the editorial pages |
+| `templates/` | Header, menu and footer, in Danish and English |
 | `assets/` | Stylesheet and logo |
 | `opm.toml` | Settings for opm |
 | `build.py` | Builds the site into `_site/` |
+| `texts.py` | Reads the TEI files, divides long works and runs opm |
+| `ebook.py` | Packs the e-books |
+| `xpath_comments.py` | Fast lookup of word comments for the ODD |
 | `check.py` | Checks the finished site |
 | `publish.py` | Sends the finished site to GitHub Pages |
 
@@ -27,13 +40,13 @@ You need Python 3.12 or later, [ImageMagick](https://imagemagick.org/) and acces
 
 1. `pip install -r requirements.txt`
 2. Copy `local.example.toml` to `local.toml` and fill in your paths. Git ignores `local.toml`.
-3. `python build.py`
+3. `python build.py` (one to three minutes; add file names without `.xml` to build only those texts)
 4. `python check.py`
 5. `python -m http.server -d _site` and open <http://localhost:8000>
 
-`check.py` stops with an error if a link or image is broken, if a page has lost or gained words compared with its TEI file, or if private material has ended up in `_site/`.
+`check.py` stops with an error if a link or image is broken, if a page or e-book has lost words compared with its TEI file, if texts are missing, or if private material has ended up in `_site/`.
 
-To add a text, add its file name without `.xml` to `texts` in `site.toml` and build again.
+To add a text, put its TEI file in the folder named in `local.toml` and build again.
 
 ## Publish
 

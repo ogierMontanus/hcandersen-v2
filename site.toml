@@ -1,27 +1,28 @@
-# What the site contains. Slugs are the TEI file names and must not be changed.
+# The editorial pages. The texts need no list: every TEI file becomes a page.
 
-# Links to pages that are not built here yet go to the live site.
+# Links to pages that are not built here go to the live site.
 live = "https://hcandersen.dk"
-
-# Shown at the top of every page; set to "" to remove
-notice = 'Testudgave med få udvalgte tekster. Hele forfatterskabet findes på <a href="https://hcandersen.dk/">hcandersen.dk</a>.'
 
 # Ask search engines to stay away while this is a test site
 noindex = true
 
-texts = [
-  "keiserens-nye-klaeder",
-  "keiserens-nye-klaeder_modern",
-  "17_The-Emperors-New-Clothes",
-  "den-lille-havfrue",
-  "den-lille-havfrue_modern",
-  "16_The-Little-Mermaid",
-  "fyrtoeiet",
-  "fyrtoeiet_modern",
-  "6_The-Tinder-Box",
-  "liden-kirsten",
-  "aarets-tolv-maaneder-tegnede-med-blaek-og-pen",
-]
+# Shown at the top of every page. To drop it, replace this table with notice = "" above.
+[notice]
+da = 'Testudgave. Den officielle udgave findes på <a href="https://hcandersen.dk/">hcandersen.dk</a>.'
+en = 'Test version. The official edition is at <a href="https://hcandersen.dk/en/">hcandersen.dk</a>.'
+
+# Old addresses and where they lead now
+[redirects]
+"essays" = "artikler/"
+"kontakt" = "om/"
+
+# Titles a work is also known by, shown after its own title. Modern spellings
+# need no entry: they come from the modernised versions.
+[also_known_as]
+"doedningen" = "Dødningen, et fyensk Folke-Eventyr"
+"en-historie-1845" = "Bedstemoder"
+"kjaerestefolkene" = "Toppen og Bolden"
+"den-gamle-liigsteen" = "Den gamle Gravsteen"
 
 [[pages]]
 slug = "om"
@@ -29,8 +30,64 @@ title = "Om sitet"
 description = "Om hcandersen.dk: hvem, hvordan og hvilke vilkår?"
 
 [[pages]]
+slug = "om-hc-andersen"
+title = "Liv og værk"
+description = "Biografiske oplysninger om H.C. Andersen og en tidstavle over liv og værk"
+
+[[pages]]
+slug = "cookies"
+title = "Cookies"
+description = "Brug af cookies på hcandersen.dk"
+
+[[pages]]
+slug = "en/contact"
+title = "About the site"
+description = "About hcandersen.dk: who, how and which terms of use?"
+
+[[pages]]
+slug = "en/cookies"
+title = "Cookies"
+description = "Use of cookies on hcandersen.dk"
+
+# Articles, in the order they are listed
+[[pages]]
+slug = "h-c-andersen-og-blomsterne"
+title = "H.C. Andersen og blomsterne"
+description = "Blomster kunne for H. C. Andersen og mange i hans samtid i 1800-tallet vække forskelligartede følelser, stemninger og erindringer, men de er så godt som altid forbundet med en ide om blomsters særligt attraktive skønhed, både visuelt og duftmæssigt."
+article = true
+image = "HCA_1969_25-AL-i41969.jpg"
+
+[[pages]]
 slug = "hcandersen-julen"
 title = "H.C. Andersen og julen"
-description = "Vidste du, at H.C. Andersen elskede at fejre jul?"
+description = "Vidste du, at H.C. Andersen elskede at fejre jul? Juleaften og juledag var gennem hele livet særlige mærkedage for ham, selvom der var meget stor forskel på, hvor og hvordan han havde mulighed for at tilbringe dagene."
 article = true
 image = "Hans-Tegner-Grantraeet.jpg"
+
+[[pages]]
+slug = "uregerligt-billedsprog"
+title = "Et uregerligt billedsprog"
+description = "Nutidens H. C. Andersen-inspirerede litteratur minder om, hvor sanseligt Andersens univers er. Hans blik afslører de eventyr, der gemmer sig allevegne."
+article = true
+image = "Eventyrdigte_55.jpg"
+
+[[pages]]
+slug = "doeden-i-forfatterskabet"
+title = "Døden i H.C. Andersens forfatterskab"
+description = "Døden. En endegyldig slutning? Associationerne er dystre og sørgelige. Gennem H.C. Andersens forfatterskab får man andre syn på døden. Nogle gange er døden noget ubeskriveligt, der spøger i baggrunden. Andre gange gives Døden liv og optræder på lige fod med prinsessen, nattergalen og svinedrengen. Læs mere om Døden, dødsøjeblikket og sjælens liv efter døden hos H.C. Andersen."
+article = true
+image = "0072_HCA-1969-25-U.jpg"
+
+[[pages]]
+slug = "hcandersen-silkeborg-papirfabrik"
+title = "H.C. Andersen og Silkeborg Papirfabrik"
+description = "Michael Drewsen (1804-1874) grundlagde sammen med sin far og bror Silkeborg Papirfabrik i 1844. Gudenåens vandkraft var ideel for anlæggelsen af en papirmølle, der kunne levere energi til fabrikken. Faren J.C. Drewsen havde i 1820’erne gjort Strandmøllen nord for København til Danmarks mest moderne papirmølle."
+article = true
+image = "Silkeborg-Papirfabrik.jpg"
+
+[[pages]]
+slug = "andersen-science-fiction"
+title = "H.C. Andersen og science fiction"
+description = "Hvordan ser verden ud om tusinde år? Når man stiller det spørgsmål, vil de fleste komme i tvivl om, hvad de skal svare. Science fiction er kendt for at være den litterære genre, der kommer med forskellige bud på, hvordan fremtiden kan komme til at tage sig ud. Selv om der ikke er tradition for at genrebestemme nogle af Andersens tekster som science fiction, findes der rundt omkring i forfatterskabet nogle få bidrag, der kan rubriceres som sådan."
+article = true
+image = "HCA_2017_30-i161769_cut.jpg"

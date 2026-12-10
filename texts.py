@@ -1,0 +1,216 @@
+"""Read the TEI files: metadata, versions, chapters and rendering with opm."""
+
+import copy
+import io
+import os
+import re
+import zipfile
+from pathlib import Path
+
+from lxml import etree
+
+TEI = "{http://www.tei-c.org/ns/1.0}"
+NS = {"t": TEI[1:-1]}
+XHTML = "{http://www.w3.org/1999/xhtml}"
+ID = "{http://www.w3.org/XML/1998/namespace}id"
+KINDS = ("originalDanish", "modernDanish", "britishEnglish")
+# Divisions that get a page of their own when a long work is split
+CHAPTERS = {"chapter", "act", "dedication", "preface"}
+NAMES = {"dedication": "Tilegnelse", "preface": "Forord"}
+
+
+def parse(path):
+    # Text and commentary sometimes share an xml:id, which lxml would reject
+    tree = etree.parse(path, etree.XMLParser(collect_ids=False))
+    # dfnStart marks the point where a long commented passage begins. If it
+    # encloses words by mistake, the ODD would drop them; treat it as ordinary.
+    for seg in tree.iterfind(f".//{TEI}seg[@type='dfnStart']"):
+        if "".join(seg.itertext("*")).strip():
+            del seg.attrib["type"]
+    return tree
+
+
+def plain(element):
+    """The text of an element without notes, on one line."""
+    return " ".join("".join(element.xpath(".//text()[not(ancestor::t:note)]", namespaces=NS)).split())
+
+
+def read_header(path):
+    tree = parse(path)
+
+    def text(xpath):
+        return " ".join(tree.xpath(f"string(({xpath})[1])", namespaces=NS).split())
+
+    licence = tree.xpath("(//t:availability/*)[1]", namespaces=NS)[0]
+    body = tree.find(f"{TEI}text")
+    return {
+        "slug": path.stem,
+        "title": text("//t:titleStmt/t:title"),
+        "year": text("//t:creation/t:date"),
+        "genre": text("//t:textClass/t:catRef/@target").lstrip("#"),
+        "themes": sorted({" ".join(t.split()) for t in tree.xpath(
+            "//t:textClass//t:keywords//t:term/text()", namespaces=NS) if t.strip()}),
+        "incipit": text("//t:xenoData/t:incipit"),
+        "minutes": text("//t:xenoData/t:readingTime"),
+        "popularity": int(text("//t:xenoData/t:popularity") or 0),
+        "image": text("//t:xenoData/t:idno[@type='image']"),
+        "about": text("//t:xenoData/t:bibl"),  # both hold ready-made HTML
+        "cite": text("//t:xenoData/t:cite"),
+        "licence": (" ".join((licence.text or "").split()),
+                    licence.get("target") or "https://creativecommons.org/licenses/by-nc-sa/4.0/"),
+        "versions": {n.get("type"): n.get("target") for n in tree.xpath(
+            "//t:teiHeader//t:notesStmt/t:note[@target]", namespaces=NS) if n.get("type") in KINDS},
+        "sections": [(d.get(ID), plain(d.find(f"{TEI}head"))) for d in body.iter(f"{TEI}div")
+                     if d.get(ID) and d.find(f"{TEI}head") is not None and d.get("type") != "work"],
+        "words": len("".join(body.itertext()).split()),
+        "modified": int(path.stat().st_mtime),
+    }
+
+
+def link_versions(texts):
+    """Make every text point to all versions of its work. Returns problems found."""
+    problems = []
+    names = {s.lower(): s for s in texts}
+
+    def resolve(target):
+        return names.get(re.sub(r"(\.xml)+$", "", target or "").lower())
+
+    groups = {}
+    for slug, text in texts.items():
+        found = {k: s for k, t in text["versions"].items() if (s := resolve(t))}
+        if found.get("originalDanish") == slug:
+            groups[slug] = found
+        text["versions"] = found
+    for slug, text in texts.items():
+        group = next((g for g in groups.values() if slug in g.values()), None)
+        if group is None:
+            kind = next((k for k, s in text["versions"].items() if s == slug), None)
+            original = groups.get(text["versions"].get("originalDanish"))
+            problems.append(f"{slug}: not listed as a version by its original")
+            if kind and original and kind not in original:
+                original[kind] = slug
+                group = original
+            else:
+                group = {kind or "originalDanish": slug}
+        text["versions"] = {k: group[k] for k in KINDS if k in group}
+        text["kind"] = next(k for k, s in group.items() if s == slug)
+    return problems
+
+
+# --- Chapters ---------------------------------------------------------------
+
+def chapters(tree):
+    """Divide a long text into pages: a list of (id, part, title, set of nodes)."""
+    body = tree.find(f"{TEI}text")
+    labels = {c.get("ref", "").lstrip("#"): " ".join("".join(c.itertext()).split())
+              for c in tree.iter(f"{TEI}cell") if c.get("ref")}
+
+    def is_page(e):
+        return e.tag == f"{TEI}div" and e.get("type") in CHAPTERS and e.get(ID)
+
+    def holds_page(e):
+        return any(is_page(d) for d in e.iter(f"{TEI}div") if d is not e)
+
+    def label(div):
+        heads = [h for h in (plain(h) for h in div.findall(f"{TEI}head")) if h]
+        title = ". ".join(h.rstrip(".") for h in heads) or labels.get(div.get(ID), "")
+        return title or NAMES.get(div.get("type"), "")
+
+    pages, waiting = [], []
+
+    def walk(element, part):
+        for child in element:
+            if not isinstance(child.tag, str):
+                continue
+            if is_page(child):
+                title = label(child) or " ".join(plain(child).split()[:6]) + " …"
+                pages.append((child.get(ID), part, title, {*waiting, child}))
+                waiting.clear()
+            elif holds_page(child):
+                top = child.tag == f"{TEI}div" and child.get("type") != "work"
+                walk(child, label(child) or part if top else part)
+            elif child.tag == f"{TEI}div" and child.get("type") == "workPart" and child.get(ID):
+                pages.append((child.get(ID), part, label(child), {*waiting, child}))
+                waiting.clear()
+            else:
+                waiting.append(child)  # title pages and the like open the next page
+
+    walk(body, "")
+    pages[-1][3].update(waiting)
+    return pages
+
+
+def only(tree, keep, everything):
+    """A copy of the tree without the nodes that belong to other pages."""
+    paths = [tree.getpath(n) for n in everything - keep]
+    new = copy.deepcopy(tree)
+    for node in [new.xpath(p, namespaces=NS)[0] for p in paths]:
+        node.getparent().remove(node)
+    return new
+
+
+# --- Rendering --------------------------------------------------------------
+
+_project = None
+
+
+def start():
+    """Load opm once in each process, with the settings in opm.toml."""
+    global _project
+    from opm import Project
+    _project = Project.load()
+
+
+def start_worker(folder):
+    """As start(), for processes that run side by side."""
+    import opm.resources
+    start()
+    # opm copies its own stylesheets to one shared folder for every text, and
+    # the processes would lock them for each other. Give each its own folder.
+    own = Path(folder) / str(os.getpid())
+    opm.resources.user_opm_cache_dir = lambda: own
+
+
+def stylesheets():
+    """The styles that belong to opm's output: for the site and for e-books."""
+    sample = etree.fromstring(f'<TEI xmlns="{TEI[1:-1]}"><text><body><p/></body></text></TEI>')
+    book = zipfile.ZipFile(io.BytesIO(_project.transform(sample.getroottree(), mode="epub")))
+    css = next(n for n in book.namelist() if n.endswith(".css"))
+    return [re.sub(r"\n\s*\n+", "\n", re.sub(r"/\*.*?\*/", "", c, flags=re.S))
+            for c in (_project.module("web").ODD_GENERATED_CSS, book.read(css).decode("utf-8"))]
+
+
+def render(path, split):
+    """Render one text. Returns its pages: id, part, title, web HTML and e-book XHTML."""
+    tree = parse(path)
+    if split:
+        pages = chapters(tree)
+        everything = set().union(*(p[3] for p in pages))
+        parts = [(i, part, title, only(tree, nodes, everything)) for i, part, title, nodes in pages]
+    else:
+        parts = [(None, "", "", tree)]
+    return path.stem, [
+        (i, part, title, _project.transform(t, mode="web", xpath="//text"), ebook_chapter(t))
+        for i, part, title, t in parts
+    ]
+
+
+def ebook_chapter(tree):
+    """opm's e-book output as one piece of valid XHTML."""
+    book = zipfile.ZipFile(io.BytesIO(_project.transform(tree, mode="epub")))
+    package = etree.fromstring(book.read("OEBPS/content.opf"))
+    files = {i.get("id"): i.get("href") for i in package.iter("{*}item")}
+    out = []
+    for name in [files[i.get("idref")] for i in package.iter("{*}itemref")]:
+        if name == "title.xhtml":
+            continue
+        body = etree.fromstring(book.read(f"OEBPS/{name}")).find(f"{XHTML}body")
+        for e in body.iterdescendants("{*}body", "{*}title"):
+            e.tag = f"{XHTML}div"
+        for e in body.iterdescendants("{*}td"):  # comments come from table cells
+            if e.getparent().tag != f"{XHTML}tr":
+                e.tag = f"{XHTML}span"
+        for e in body.iterdescendants("{*}a"):  # all parts end up in one file
+            e.set("href", re.sub(r"^[^/:#]+\.xhtml#", "#", e.get("href", "")))
+        out += [etree.tostring(e, encoding="unicode") for e in body]
+    return "\n".join(out)

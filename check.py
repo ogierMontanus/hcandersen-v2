@@ -4,9 +4,12 @@
 """
 
 import gzip
+import json
+import os
 import re
 import sys
 import tomllib
+import zipfile
 from collections import Counter
 from pathlib import Path
 from urllib.parse import unquote, urldefrag
@@ -19,8 +22,11 @@ LEAKS = {
     "draft notice": r"not for public accession",
     "local path": r"[A-Za-z]:[\\/]+Users|OneDrive|SharePoint|file://",
     "WordPress code": r"wp-(?!content/uploads/)|<\?php",
-    "unfilled template": r"\$\{?(?:root|main|title)\b|MISSING|\[\[",
+    "unfilled template": r"\$\{?(?:root|main|title)\b|MISSING",
 }
+# What the edition's ODD leaves out: source lines, commentary on maps and rejected readings
+HIDDEN = """//*[local-name()='text']//*[local-name()='rdg'
+ or (local-name()='div' and (@type='source' or @type='work-comments'))]"""
 errors = []
 
 
@@ -28,65 +34,137 @@ def words(text):
     return Counter(re.findall(r"\w+", text))
 
 
+def letters(counted):
+    """Letter counts, so that a space more or less between two words does not matter."""
+    out = Counter()
+    for word, n in counted.items():
+        for letter in word:
+            out[letter] += n
+    return out
+
+
 def check_links(pages):
+    ids = {path: set(tree.xpath("//@id")) for path, tree in pages.items()}
     for path, tree in pages.items():
+        name = path.parent.relative_to(SITE.resolve()).as_posix()
         for attr in ("href", "src"):
-            for url in tree.xpath(f"//@{attr}"):
+            for url in set(tree.xpath(f"//@{attr}")):
                 if re.match(r"(https?:|mailto:)", url):
                     continue
                 url, anchor = urldefrag(url)
-                target = (path.parent / unquote(url)).resolve() if url else path
-                if target.is_dir():
+                url = unquote(url.split("?")[0])
+                target = Path(os.path.normpath(path.parent / url)) if url else path
+                if url.endswith((".", "/")):
                     target /= "index.html"
                 if not target.is_relative_to(SITE.resolve()) or not target.is_file():
-                    errors.append(f"{path.relative_to(SITE)}: broken {attr} {url}")
-                elif anchor and target in pages and not pages[target].xpath("//*[@id=$i]", i=unquote(anchor)):
-                    errors.append(f"{path.relative_to(SITE)}: no #{anchor} in {url or 'page'}")
+                    errors.append(f"{name}: broken {attr} {url}")
+                elif anchor and target in ids and unquote(anchor) not in ids[target]:
+                    errors.append(f"{name}: no #{anchor} in {url or 'page'}")
         for src in tree.xpath("//link[@rel='stylesheet']/@href | //script/@src | //img/@src | //iframe/@src"):
             if src.startswith(("http", "//")):
-                errors.append(f"{path.relative_to(SITE)}: loads {src} from another site")
+                errors.append(f"{name}: loads {src} from another site")
 
 
-def check_texts(site, pages):
-    """Every word of the TEI text must be on the page, and no others."""
-    slugs = {p.name for p in (SITE / "vaerker").iterdir() if p.is_dir()}
-    if slugs != set(site["texts"]):
-        errors.append(f"slugs differ from site.toml: {slugs ^ set(site['texts'])}")
-    for slug in site["texts"]:
-        tei = etree.parse(HERE / ".build/works" / f"{slug}.xml", etree.XMLParser(collect_ids=False, remove_comments=True))
+def check_texts(works, pages):
+    """Every word of the TEI text must be on its page or chapter pages, and no others."""
+    folders = {p.name: p for p in (SITE / "vaerker").iterdir() if p.is_dir()}
+    if missing := {f.stem for f in works} ^ set(folders):
+        errors.append(f"not a complete build: {len(missing)} of {len(works)} texts are missing or unknown")
+    for file in (f for f in works if f.stem in folders):
+        slug, folder = file.stem, folders[file.stem]
+        tei = etree.parse(file, etree.XMLParser(collect_ids=False, remove_comments=True))
+        for e in tei.xpath(HIDDEN):
+            e.text, e[:] = "", []
         for e in tei.xpath("//*[local-name()='note' or local-name()='br']"):  # moved or broken on the page
             e.text, e.tail = f" {e.text or ''}", f" {e.tail or ''}"
         source = words("".join(tei.xpath("//*[local-name()='text']")[0].itertext()))
-        article = pages[(SITE / "vaerker" / slug / "index.html").resolve()].xpath("//article")[0]
+        page = Counter()
         skip = "ancestor::*[contains(@class,'altcontent') or @class='note' or @class='fn-number' or @class='fn-back' or self::small]"
-        page = words("".join(article.xpath(f".//text()[not({skip})]")))
-        if source != page:
+        entry = pages[(folder / "index.html").resolve()]
+        chapters = [c for c in folder.iterdir() if c.is_dir()]
+        for tree in [pages[(c / "index.html").resolve()] for c in chapters] or [entry]:
+            page += words("".join(tree.xpath(f"//article//text()[not({skip})]")))
+        if letters(source) != letters(page):
             errors.append(f"{slug}: not on page {dict(source - page)}, only on page {dict(page - source)}")
+        if chapters:
+            check_forwarding(slug, tei, entry, folder, pages)
+        check_epub(folder / f"{slug}.epub", slug, source)
+
+
+def check_forwarding(slug, tei, entry, folder, pages):
+    """Links to a place in a long work must end at the chapter that has it."""
+    script = entry.xpath("string(//script)")
+    names, ids, runs = (json.loads(d) for d in re.search(
+        r"var pages = (.*), ids = (.*), paragraphs = (.*);", script).groups())
+    found = {n: set(pages[(folder / n / "index.html").resolve()].xpath("//article//@id")) for n in names}
+    wanted = tei.xpath("//*[local-name()='text']//@xml:id", namespaces={"xml": "http://www.w3.org/XML/1998/namespace"})
+    for anchor in set(wanted) & set().union(*found.values()):
+        page = ids.get(anchor)
+        if m := re.fullmatch(r"p_(\d+)", anchor):
+            page = [p for start, p in runs if start <= int(m[1])][-1]
+        if page is None or anchor not in found[names[page]]:
+            errors.append(f"{slug}: #{anchor} is not forwarded to its chapter")
+
+
+def check_epub(path, slug, source):
+    """The e-book must be well formed, complete in itself and hold the whole text."""
+    with zipfile.ZipFile(path) as book:
+        names = set(book.namelist())
+        if book.infolist()[0].filename != "mimetype" or book.infolist()[0].compress_type:
+            errors.append(f"{slug}.epub: mimetype must come first, uncompressed")
+        text = Counter()
+        for n in sorted(names - {"mimetype", "OEBPS/stylesheet.css"}):
+            data = book.read(n)
+            try:
+                tree = etree.fromstring(data)
+            except etree.XMLSyntaxError as e:
+                errors.append(f"{slug}.epub: {n} {e}")
+                continue
+            leaks(f"{slug}.epub/{n}", data.decode("utf-8"))
+            for url in tree.xpath("//@href | //@src"):
+                url, anchor = urldefrag(url)
+                if url and not re.match("https?:|mailto:", url) and f"OEBPS/{url}" not in names:
+                    errors.append(f"{slug}.epub: {n} links to missing {url}")
+                elif anchor and not url and not tree.xpath("//@id[.=$a]", a=anchor):
+                    errors.append(f"{slug}.epub: {n} has no #{anchor}")
+            if "/text-" in n:
+                text += words("".join(tree.xpath("//*[local-name()='body']//text()")))
+        if letters(source - text) - letters(text - source):
+            lost = source - text
+            errors.append(f"{slug}.epub: lacks {dict(lost.most_common(8))}")
+
+
+def leaks(name, text):
+    for what, pattern in LEAKS.items():
+        if m := re.search(pattern, text):
+            errors.append(f"{name}: {what} ({m[0]})")
 
 
 def main():
-    site = tomllib.loads((HERE / "site.toml").read_text(encoding="utf-8"))
+    local = tomllib.loads((HERE / "local.toml").read_text(encoding="utf-8"))
     files = [f for f in SITE.rglob("*") if f.is_file()]
     pages = {f.resolve(): html.fromstring(f.read_bytes().decode("utf-8")) for f in files if f.suffix == ".html"}
     check_links(pages)
-    check_texts(site, pages)
+    check_texts(sorted(Path(local["works"]).glob("*.xml")), pages)
     for f in files:
-        if f.suffix not in {".html", ".css", ".svg", ".webp", ""}:
+        if f.suffix not in {".html", ".css", ".svg", ".webp", ".json", ".epub", ".pdf", ""}:
             errors.append(f"unexpected file {f.relative_to(SITE)}")
-        if f.suffix in {".html", ".css", ".svg"}:
-            for name, pattern in LEAKS.items():
-                if m := re.search(pattern, f.read_text(encoding="utf-8")):
-                    errors.append(f"{f.relative_to(SITE)}: {name} ({m[0]})")
+        if f.suffix in {".html", ".css", ".svg", ".json"}:
+            leaks(f.relative_to(SITE), f.read_text(encoding="utf-8"))
 
-    css = (SITE / "assets/site.css").read_bytes()
-    print(f"{'page':62}{'HTML+CSS':>10}{'gzipped':>10}")
-    for f in sorted(f for f in files if f.suffix == ".html"):
-        data = f.read_bytes()
-        size, packed = len(data) + len(css), len(gzip.compress(data)) + len(gzip.compress(css))
-        print(f"{f.parent.relative_to(SITE).as_posix():62}{size / 1024:7.0f} KB{packed / 1024:7.0f} KB")
-    print(f"{len(pages)} pages, {sum(f.stat().st_size for f in files) / 1e6:.1f} MB in all")
-    for e in errors:
+    css = len(gzip.compress((SITE / "assets/site.css").read_bytes()))
+    sizes = sorted(((len(gzip.compress(f.read_bytes())) + css) / 1024, f.parent.relative_to(SITE).as_posix())
+                   for f in files if f.suffix == ".html")
+    print(f"HTML and CSS per page, gzipped: {sizes[len(sizes) // 2][0]:.0f} KB in the middle. Largest:")
+    for size, name in sizes[:-9:-1]:
+        print(f"{size:6.0f} KB  {name}")
+    total = sum(f.stat().st_size for f in files) / 1e6
+    print(f"{len(pages)} pages, {total:.0f} MB in all")
+    if total > 900:
+        errors.append("GitHub Pages allows 1 GB")
+    for e in errors[:100]:
         print("ERROR", e)
+    print(f"{len(errors)} errors")
     sys.exit(bool(errors))
 
 

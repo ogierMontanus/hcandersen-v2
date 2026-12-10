@@ -60,9 +60,21 @@ main .panel { background: var(--pale); }
 .card .facts, .card .others { color: var(--muted); font-size: .9rem; }
 .card .others a { position: relative; display: inline-block; padding: .25rem 0; }
 
+.also { color: var(--muted); font: .95rem var(--sans); }
+
+/* List of works */
+.jump { display: flex; flex-wrap: wrap; gap: .5rem; }
+.jump a { padding: .35rem .9rem; border: 1px solid var(--line); text-decoration: none; }
+.jump a:hover { border-color: var(--green); }
+main > section > h2[id] { margin-top: 3rem; }
+.list { columns: 24rem 2; column-gap: 4rem; margin: 0; padding: 0; list-style: none; }
+.list li { padding: .4rem 0; break-inside: avoid; border-bottom: 1px solid var(--line); line-height: 1.45; }
+.list small { display: block; color: var(--muted); }
+
 /* Editorial pages */
-.page > p, .page > h2, .page > figure { max-width: 44rem; margin-left: auto; margin-right: auto; }
+.page > p, .page > h2, .page > figure, .page > blockquote { max-width: 44rem; margin-left: auto; margin-right: auto; }
 .page > h2 { margin-top: 2.5rem; font-size: 1.6rem; font-weight: 500; }
+.page { overflow-wrap: anywhere; }
 .page > section { margin-bottom: 2rem; }
 .page .panel { padding: 2rem; }
 .page .panel > p:not(.kicker) { max-width: 48rem; }
@@ -88,6 +100,14 @@ cite { font: .95rem var(--sans); }
 .text .tei-front1 { padding: 1.5rem; border: 1px solid var(--line); margin-bottom: 3rem; }
 .text .tei-div2 { margin-left: clamp(0rem, 8vw, 6rem); }
 .text .tei-performance1 { padding-top: 3rem; }
+.contents h1 { margin: 1rem 0 .5rem; font-size: clamp(1.8rem, 5vw, 2.6rem); font-weight: 500; }
+.contents h2 { margin-top: 2rem; font-weight: 500; }
+.contents ol { padding: 0; list-style: none; }
+.contents ol ol { margin: .25rem 0 1.5rem; padding-left: 1.25rem; }
+.contents li a { display: inline-block; padding: .2rem 0; }
+.facts { color: var(--muted); }
+.steps { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1.5rem; font-size: .9rem; }
+.steps a { padding: .5rem 0; }
 .about { font-size: .9rem; }
 .about > * { padding-top: 1rem; }
 .about details { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding-bottom: 1rem; }
@@ -104,6 +124,9 @@ cite { font: .95rem var(--sans); }
 @media (max-width: 900px) {
   .work, .cover, .with-image { grid-template-columns: minmax(0, 1fr); }
   .about { margin-top: 3rem; border-top: 1px solid var(--line); }
+  .text table { display: block; overflow-x: auto; }
+  .text .tei-lg, .text .tei-bibl1 { min-width: 0; margin-left: 0; }
+  .text .tei-epigraph1 { padding-left: 1rem; }
   .images { max-width: 26rem; }
   .images img + img { left: auto; right: 0; }
   /* Comments open at the bottom of the screen, so they are never cut off */
@@ -111,6 +134,6 @@ cite { font: .95rem var(--sans); }
   .text .alternate .altcontent { position: fixed; inset: auto 1rem 1rem; width: auto; max-width: none; }
 }
 @media print {
-  .notice, .site-header nav, .versions, .about details, .site-footer { display: none; }
+  .notice, .site-header nav, .versions, .steps, .about details, .site-footer { display: none; }
   .work { display: block; }
 }

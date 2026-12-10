@@ -1,16 +1,8 @@
-# opm turns each TEI file into one HTML fragment; build.py wraps it in a page.
-# The ODD files are copied to .build/odd by build.py.
+# How opm renders the TEI files. build.py copies the ODD files to .build/odd.
 
 [transform]
 odd = ".build/odd/sv.odd"
+xpath_extensions = ["xpath_comments"]
 
 [transform.web]
 webcomponents = false
-
-[chunking]
-input = ".build/works"
-output_dir = ".build/html"
-xpath = "//text"
-document_name = "substring-before(tokenize(document-uri(/), '/')[last()], '.xml')"
-file_pattern = "index.html"
-template = "templates/fragment.html.tpl"

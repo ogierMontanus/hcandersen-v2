@@ -1,42 +1,72 @@
 """Build the static site into _site/.
 
-    python build.py
+    python build.py                  all texts
+    python build.py fyrtoeiet ...    only these texts, for a quick look
 
-Reads site.toml (what to build) and local.toml (where the sources are).
-opm turns the TEI files into HTML; this script adds the page around them.
+Reads site.toml (the pages) and local.toml (where the sources are).
+opm turns the TEI files into HTML; this script adds the pages around them.
 The source folders are only read, never written to.
 """
 
+import hashlib
 import html
+import json
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import tomllib
 import zipfile
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from string import Template
+from urllib.parse import unquote
 
-from lxml import etree
+import texts as tei
+from ebook import write_epub
 
 HERE = Path(__file__).parent
 WORK, SITE = HERE / ".build", HERE / "_site"
-TEI = {"t": "http://www.tei-c.org/ns/1.0"}
+WRITTEN = {".html", ".css", ".svg", ".webp", ".json", ".epub", ".pdf", ""}
 ODD_FILES = ("sv.odd", "teipublisher.odd", "tei_simplePrint.odd", "sv-custom.css")
+SLOW_LOOKUP = "$get(.)/ancestor::TEI//table[@rend='textcomments']//row[@xml:id=$n]"
+LONG = 24_000  # works with more words than this get one page per chapter
+
 VERSIONS = {
-    "originalDanish": "Originalsprog",
-    "modernDanish": "Moderne dansk",
-    "britishEnglish": "English",
+    "da": {"originalDanish": "Originalsprog", "modernDanish": "Moderne dansk", "britishEnglish": "English"},
+    "en": {"originalDanish": "Danish original", "modernDanish": "Modern Danish", "britishEnglish": "English"},
 }
 GENRES = {  # the taxonomy in the TEI headers
-    "tale": "Eventyr og historier",
-    "novel": "Romaner",
-    "poem": "Digte",
-    "mix": "Blandinger",
-    "play": "Skuespil",
-    "travelAccount": "Rejseberetninger",
-    "autobiography": "Selvbiografier",
+    "tale": ("Eventyr og historier", "Fairy tales and stories"),
+    "novel": ("Romaner", "Novels"),
+    "travelAccount": ("Rejseberetninger", "Travel accounts"),
+    "autobiography": ("Selvbiografier", "Autobiographies"),
+    "poem": ("Digte", "Poems"),
+    "play": ("Skuespil", "Plays"),
+    "mix": ("Blandinger", "Genre mixes"),
 }
+WORDS = {
+    "da": {"minutes": "min. læsning", "contents": "Indhold", "cite": "Henvis til værket", "licence": "Tekstens licens",
+           "epub": "Hent som e-bog (EPUB)", "versions": "Vælg sprog", "previous": "Forrige", "next": "Næste",
+           "chapters": "Kapitler", "image": "Illustration til", "works": "værker"},
+    "en": {"minutes": "min. read", "contents": "Contents", "cite": "Cite this work", "licence": "Licence of the text",
+           "epub": "Download as e-book (EPUB)", "versions": "Choose language", "previous": "Previous", "next": "Next",
+           "chapters": "Chapters", "image": "Illustration for", "works": "works"},
+}
+# Old links such as /vaerker/o-t/#div0055 go on to the chapter that has the anchor
+FORWARD = """<script>
+(function () {
+  var pages = %s, ids = %s, paragraphs = %s;
+  function go() {
+    var id = decodeURIComponent(location.hash.slice(1)), n = /^p_(\\d+)$/.exec(id), page = ids[id];
+    if (n) paragraphs.forEach(function (run) { if (run[0] <= +n[1]) page = run[1]; });
+    if (page !== undefined) location.replace(pages[page] + "/#" + encodeURIComponent(id));
+  }
+  addEventListener("hashchange", go);
+  go();
+})();
+</script>"""
 
 esc = html.escape
 
@@ -46,6 +76,30 @@ def load(name):
     if not path.exists():
         sys.exit(f"{name} is missing. Copy local.example.toml and fill it in.")
     return tomllib.loads(path.read_text(encoding="utf-8"))
+
+
+def alphabetical(text):
+    """Danish order: æ, ø and å come last, and aa counts as å."""
+    title = re.sub(r"[^\w ]", "", text["title"].lower()).strip().replace("aa", "å")
+    return title.translate({ord("æ"): "{", ord("ä"): "{", ord("ø"): "|", ord("ö"): "|", ord("å"): "}"})
+
+
+def add_other_titles(texts, also_known_as):
+    """Give Danish texts the other titles of their work: modern spelling and later titles."""
+    if unknown := set(also_known_as) - set(texts):
+        sys.exit(f"also_known_as in site.toml names unknown texts: {', '.join(unknown)}")
+
+    def plain(title):
+        return re.sub(r"-\d{4}$|[^\w ]", "", title.lower())
+
+    for text in texts.values():
+        text["other_titles"] = []
+        if text["kind"] != "britishEnglish":
+            original, modern = (text["versions"].get(k) for k in ("originalDanish", "modernDanish"))
+            titles = [texts[s]["title"] for s in (original, modern) if s] + [also_known_as.get(original, "")]
+            for title in titles:
+                if title and plain(title) not in map(plain, [text["title"], *text["other_titles"]]):
+                    text["other_titles"].append(title)
 
 
 # --- Images -----------------------------------------------------------------
@@ -61,8 +115,12 @@ class Images:
                 z = zipfile.ZipFile(s)
                 self.zips[s] = z, {n.rsplit("/", 1)[-1]: n for n in z.namelist()}
         self.done, self.missing = {}, set()
+        for d in (WORK / "images", SITE / "billeder"):
+            d.mkdir(parents=True, exist_ok=True)
 
     def read(self, name):
+        if "." not in name:
+            name += ".jpg"
         for s in self.sources:
             if s in self.zips:
                 z, names = self.zips[s]
@@ -71,222 +129,337 @@ class Images:
             elif (s / name).is_file():
                 return (s / name).read_bytes()
 
-    def tag(self, name, root, alt="", lazy=True):
+    def tag(self, name, root, alt="", lazy=True, small=False):
         """Return an <img> for the image, or None if no source has it."""
-        if name not in self.done:
+        if (name, small) not in self.done:
             data = self.read(name)
             if data is None:
                 self.missing.add(name)
                 return None
-            out = f"billeder/{Path(name).stem}.webp"
-            (SITE / "billeder").mkdir(exist_ok=True)
-            size = subprocess.run(
-                ["magick", "-", "-auto-orient", "-resize", "1120x1400>", "-strip",
-                 "-quality", "72", "-print", "%w %h", str(SITE / out)],
-                input=data, capture_output=True, check=True,
-            ).stdout.split()
-            self.done[name] = out, int(size[0]), int(size[1])
-        out, w, h = self.done[name]
+            size = "480x480>" if small else "1120x1400>"
+            # Converted images are kept between builds
+            kept = WORK / "images" / f"{hashlib.sha1(data + size.encode()).hexdigest()}.webp"
+            if not kept.exists():
+                part = kept.with_suffix(".part.webp")
+                subprocess.run(["magick", "-", "-auto-orient", "-resize", size, "-strip", "-quality", "72", str(part)],
+                               input=data, capture_output=True, check=True)
+                part.replace(kept)
+            out = f"billeder/{Path(name).stem}{'-lille' if small else ''}.webp"
+            shutil.copyfile(kept, SITE / out)
+            size = subprocess.run(["magick", "identify", "-format", "%w %h", str(kept)],
+                                  capture_output=True, check=True).stdout.split()
+            self.done[name, small] = out, int(size[0]), int(size[1])
+        out, w, h = self.done[name, small]
         loading = ' loading="lazy"' if lazy else ""
         return f'<img src="{root}{out}" alt="{esc(alt)}" width="{w}" height="{h}"{loading}>'
 
 
-# --- Texts ------------------------------------------------------------------
+# --- The site ---------------------------------------------------------------
 
-def read_header(path):
-    # Text and commentary sometimes share an xml:id, which lxml would reject
-    tree = etree.parse(path, etree.XMLParser(collect_ids=False))
+class Site:
+    def __init__(self, config, texts, rendered, images):
+        self.config, self.texts, self.images = config, texts, images
+        self.pages = config["pages"]
+        self.layout = {lang: Template((HERE / "templates" / name).read_text(encoding="utf-8"))
+                       for lang, name in (("da", "page.html"), ("en", "page.en.html"))}
+        # Address of each chapter, and which chapter holds which anchor
+        self.chapters, self.anchors = {}, {}
+        for slug, pages in rendered.items():
+            if len(pages) > 1:
+                names = [re.sub(r"[^\w-]", "", p[0]) for p in pages]
+                found = {}
+                for i, p in enumerate(pages):
+                    found[p[0]] = i
+                for i, p in enumerate(pages):
+                    for a in re.findall(r'\bid="([^"]+)"', p[3]):
+                        found.setdefault(html.unescape(a), i)
+                self.chapters[slug], self.anchors[slug] = names, found
+        self.built = {"/", "/vaerker/", "/alle-vaerker/", "/artikler/", "/en/", "/en/works/", "/en/all-works/"}
+        self.built |= {f"/{p['slug']}/" for p in self.pages} | {f"/vaerker/{s}/" for s in texts}
 
-    def text(xpath):
-        found = tree.xpath(f"string(({xpath})[1])", namespaces=TEI)
-        return " ".join(found.split())
+    def write(self, path, title, description, body, lang="da"):
+        """Write one page. In body, {root} stands for the way back to the front page."""
+        root = "../" * len([p for p in path.split("/") if p])
+        (SITE / path).mkdir(parents=True, exist_ok=True)
+        page = self.layout[lang].substitute(
+            title=esc(title), description=esc(description), main=body.replace("{root}", root or "./"), root=root or "./",
+            head='<meta name="robots" content="noindex">\n' if self.config["noindex"] else "",
+            notice=f'<p class="notice">{self.config["notice"][lang]}</p>\n' if self.config["notice"] else "",
+        )
+        (SITE / path / "index.html").write_text(page, encoding="utf-8", newline="\n")
 
-    licence = tree.xpath("(//t:availability/*)[1]", namespaces=TEI)[0]
-    versions = {
-        n.get("type"): n.get("target").removesuffix(".xml")
-        for n in tree.xpath("//t:teiHeader//t:notesStmt/t:note[@target]", namespaces=TEI)
-    }
-    return {
-        "slug": path.stem,
-        "title": text("//t:titleStmt/t:title"),
-        "year": text("//t:creation/t:date"),
-        "genre": text("//t:textClass/t:catRef/@target").lstrip("#"),
-        "incipit": text("//t:xenoData/t:incipit"),
-        "minutes": text("//t:xenoData/t:readingTime"),
-        "popularity": int(text("//t:xenoData/t:popularity") or 0),
-        "image": text("//t:xenoData/t:idno[@type='image']"),
-        "about": text("//t:xenoData/t:bibl"),  # both hold ready-made HTML
-        "cite": text("//t:xenoData/t:cite"),
-        "licence": (" ".join(licence.text.split()), licence.get("target")),
-        "versions": {k: versions[k] for k in VERSIONS if k in versions},
-    }
+    def redirect(self, path, target):
+        """A page that only sends the reader on to another address on the site."""
+        url = "../" * len(path.split("/")) + target
+        (SITE / path).mkdir(parents=True, exist_ok=True)
+        (SITE / path / "index.html").write_text(
+            f'<!DOCTYPE html>\n<meta charset="utf-8">\n<title>hcandersen.dk</title>\n<meta name="robots" content="noindex">\n'
+            f'<meta http-equiv="refresh" content="0; url={url}">\n<a href="{url}">hcandersen.dk/{target}</a>\n',
+            encoding="utf-8", newline="\n")
 
-
-def run_opm(opm, works, odd, slugs):
-    """Render the texts. Returns {slug: html} and the ODD's stylesheet."""
-    for d in ("works", "odd"):
-        (WORK / d).mkdir(parents=True)
-    for slug in slugs:
-        shutil.copy(Path(works) / f"{slug}.xml", WORK / "works")
-    for name in ODD_FILES:
-        shutil.copy(Path(odd) / name, WORK / "odd")
-    subprocess.run([opm, "-q", "chunk"], cwd=HERE, check=True)
-    out = WORK / "html"
-    texts = {s: (out / s / "index.html").read_text(encoding="utf-8") for s in slugs}
-    css = (out / "css" / "sv.css").read_text(encoding="utf-8")
-    return texts, re.sub(r"\n\s*\n+", "\n", re.sub(r"/\*.*?\*/", "", css, flags=re.S))
-
-
-def finish_text(body, text, images, root):
-    """Adapt opm's output: plain container, local images, reachable comments."""
-    body = re.sub(r"^\s*<body[^>]*>|</body>", "", body)
-
-    def illustration(m):
-        name = re.search(r'src="([^"]+)"', m[0])[1].rsplit("/", 1)[-1]
-        credit = re.search(r'title="([^"]*)"', m[0])
-        img = images.tag(html.unescape(name), root, f"Illustration til {text['title']}")
-        if img is None:
-            return ""
-        credit = f"<small>{credit[1]}</small>" if credit and credit[1] else ""
-        return f'<span class="illustration">{img}{credit}</span>'
-
-    body = re.sub(r"<img [^>]*>", illustration, body)
-    # Word comments open on hover; tabindex makes them work by tap and keyboard
-    return re.sub(r'(<span class="[^"]*\balternate\b[^"]*")', r'\1 tabindex="0"', body)
-
-
-def work_page(text, body, texts, images, root):
-    tabs = "".join(
-        f'<a href="{root}vaerker/{slug}/"{" aria-current=\"page\"" if slug == text["slug"] else ""}>'
-        f"{VERSIONS[kind]}</a>"
-        for kind, slug in text["versions"].items() if slug in texts
-    )
-    name, url = text["licence"]
-    english = text["versions"].get("britishEnglish") == text["slug"]
-    lang = ' lang="en"' if english else ""
-    return f"""<div class="work">
-<nav class="versions" aria-label="Vælg sprog">{tabs}</nav>
-<article class="text"{lang}>
-{finish_text(body, text, images, root)}
-</article>
-<aside class="about">
-<div{lang}>{text["about"]}</div>
-<details><summary>Henvis til værket</summary><div{lang}>{text["cite"]}</div></details>
-<p>Tekstens licens: <a href="{esc(url)}">{esc(name)}</a></p>
-</aside>
-</div>"""
-
-
-def card(text, texts, images, root):
-    img = text["image"] and images.tag(text["image"], root)
-    facts = [GENRES.get(text["genre"], ""), text["year"]]
-    if text["minutes"]:
-        facts.append(f"{text['minutes']} min. læsning")
-    others = " · ".join(
-        f'<a href="{root}vaerker/{slug}/">{VERSIONS[kind]}</a>'
-        for kind, slug in text["versions"].items() if slug in texts and slug != text["slug"]
-    )
-    return f"""<li class="card">{img or ""}
-<h3><a href="{root}vaerker/{text["slug"]}/">{esc(text["title"])}</a></h3>
-<p class="facts">{esc(" · ".join(f for f in facts if f))}</p>
-{f"<p>{esc(text['incipit'])}</p>" if text["incipit"] else ""}
-{f'<p class="others">{others}</p>' if others else ""}</li>"""
-
-
-# --- Pages ------------------------------------------------------------------
-
-def main():
-    site, local = load("site.toml"), load("local.toml")
-    written = {".html", ".css", ".svg", ".webp", ""}
-    if others := [f for f in SITE.rglob("*") if f.is_file() and f.suffix not in written]:
-        sys.exit(f"_site/ is emptied by every build. Move your own files out first, e.g. {others[0]}")
-    for d in (WORK, SITE):
-        if d.exists():
-            shutil.rmtree(d)
-    (SITE / "assets").mkdir(parents=True)
-    (SITE / ".nojekyll").touch()
-
-    texts = {s: read_header(Path(local["works"]) / f"{s}.xml") for s in site["texts"]}
-    bodies, odd_css = run_opm(local["opm"], local["works"], local["odd"], site["texts"])
-    images = Images(local["images"])
-    layout = Template((HERE / "templates/page.html").read_text(encoding="utf-8"))
-
-    own_css = (HERE / "assets/site.css").read_text(encoding="utf-8")
-    (SITE / "assets/site.css").write_text(odd_css + "\n" + own_css, encoding="utf-8")
-    shutil.copy(HERE / "assets/logo.svg", SITE / "assets")
-
-    pages = site["pages"]
-    built = {"/", "/vaerker/", "/artikler/"}
-    built |= {f"/{p['slug']}/" for p in pages} | {f"/vaerker/{s}/" for s in texts}
-
-    def content(name, root):
+    def content(self, name):
         """An editorial fragment with its links and images resolved."""
         body = (HERE / "content" / f"{name}.html").read_text(encoding="utf-8")
 
         def link(m):
             path, rest = m[1], m[2]
-            return f'href="{(root + path[1:] or "./") if path in built else site["live"] + path}{rest}"'
-
-        def image(m):
-            return images.tag(m[1], root, lazy=False) or "MISSING"
+            slug = path.removeprefix("/vaerker/").strip("/")
+            if slug in self.anchors and rest[1:] in self.anchors[slug]:
+                chapter = self.chapters[slug][self.anchors[slug][rest[1:]]]
+                return f'href="{{root}}vaerker/{slug}/{chapter}/{rest}"'
+            if path.startswith("/wp-content/uploads/") and (data := self.images.read(path.rsplit("/", 1)[-1])):
+                (SITE / path[1:]).parent.mkdir(parents=True, exist_ok=True)
+                (SITE / path[1:]).write_bytes(data)
+            elif path not in self.built:
+                return f'href="{self.config["live"]}{path}{rest}"'
+            return f'href="{{root}}{path[1:]}{rest}"'
 
         body = re.sub(r'href="(/[^"#?]*)([^"]*)"', link, body)
-        body = re.sub(r'<img src="/billeder/([^"]+)">', image, body)
+        body = re.sub(r'<img src="/billeder/([^"]+)">',
+                      lambda m: self.images.tag(m[1], "{root}", lazy=False) or "MISSING", body)
         body = re.sub(r"<figure>MISSING.*?</figure>\n?", "", body, flags=re.S)
         return body.replace("MISSING", "")
 
-    def write(path, title, description, body, root):
-        (SITE / path).mkdir(parents=True, exist_ok=True)
-        page = layout.substitute(
-            title=esc(title), description=esc(description), main=body, root=root or "./",
-            head='<meta name="robots" content="noindex">\n' if site["noindex"] else "",
-            notice=f'<p class="notice">{site["notice"]}</p>\n' if site["notice"] else "",
-        )
-        (SITE / path / "index.html").write_text(page, encoding="utf-8")
+    # Texts
 
-    for slug, text in texts.items():
-        root = "../../"
-        write(f"vaerker/{slug}", f"{text['title']} – H.C. Andersen", text["incipit"] or text["title"],
-              work_page(text, bodies[slug], texts, images, root), root)
+    def finish(self, body, text, words, chapter=None):
+        """Adapt opm's output: plain container, local images, reachable comments."""
+        body = re.sub(r"<body[^>]*>|</body>", "", body)
+        slug = text["slug"]
 
-    for p in pages:
-        kind = "article" if p.get("article") else "info"
-        write(p["slug"], f"{p['title']} – hcandersen.dk", p["description"],
-              f'<div class="page {kind}">\n{content(p["slug"], "../")}</div>', "../")
+        def illustration(m):
+            names = unquote(html.unescape(re.search(r'src="([^"]+)"', m[0])[1])).rsplit("/", 1)[-1].split()
+            credit = re.search(r'title="([^"]*)"', m[0])
+            tags = [t for n in names if (t := self.images.tag(n, "{root}", f"{words['image']} {text['title']}"))]
+            credit = f"<small>{credit[1]}</small>" if credit and credit[1] else ""
+            return f'<span class="illustration">{"".join(tags)}{credit}</span>' if tags else ""
 
-    # One card per work: the original version, most popular first
-    works = [t for s, t in texts.items() if t["versions"].get("originalDanish") == s]
-    works.sort(key=lambda t: (-t["popularity"], t["title"]))
+        def to_chapter(m):
+            page = self.anchors[slug].get(html.unescape(m[1]), chapter)
+            return m[0] if page == chapter else f'href="../{self.chapters[slug][page]}/#{m[1]}"'
 
-    def grid(items, root):
-        return '<ul class="cards">\n' + "\n".join(card(t, texts, images, root) for t in items) + "\n</ul>"
+        body = re.sub(r"<img [^>]*>", illustration, body)
+        if chapter is not None:
+            body = re.sub(r'href="#([^"]+)"', to_chapter, body)
+        # Word comments open on hover; tabindex makes them work by tap and keyboard
+        return re.sub(r'(<span class="[^"]*\balternate\b[^"]*")', r'\1 tabindex="0"', body)
 
-    def article_grid(root):
+    def work(self, slug, pages):
+        """Write the page or pages of one text."""
+        text = self.texts[slug]
+        lang = "en" if text["kind"] == "britishEnglish" else "da"
+        words, path = WORDS[lang], f"vaerker/{slug}"
+        title, description = f"{text['title']} – H.C. Andersen", text["incipit"] or text["title"]
+        tabs = "".join(
+            f'<a href="{{root}}vaerker/{s}/"{" aria-current=\"page\"" if s == slug else ""}>{VERSIONS[lang][k]}</a>'
+            for k, s in text["versions"].items() if s in self.texts)
+        name, url = text["licence"]
+        other = f'<p>Også kendt som: {esc(" / ".join(text["other_titles"]))}</p>\n' if text["other_titles"] else ""
+
+        def frame(body):
+            return f"""<div class="work">
+<nav class="versions" aria-label="{words["versions"]}">{tabs}</nav>
+{body}
+<aside class="about">
+{other}<div>{text["about"]}</div>
+<details><summary>{words["cite"]}</summary><div>{text["cite"]}</div></details>
+<p><a href="{{root}}{path}/{slug}.epub" download>{words["epub"]}</a></p>
+<p>{words["licence"]}: <a href="{esc(url)}">{esc(name)}</a></p>
+</aside>
+</div>"""
+
+        if len(pages) == 1:
+            body = self.finish(pages[0][3], text, words)
+            self.write(path, title, description, frame(f'<article class="text">\n{body}\n</article>'), lang)
+            return
+
+        names, rows, open_part = self.chapters[slug], [], ""
+        for n, (_, part, heading, *_) in zip(names, pages):
+            if part != open_part:
+                rows.append("</ol></li>" * bool(open_part) + f"<li>{esc(part)}\n<ol>" * bool(part))
+                open_part = part
+            rows.append(f'<li><a href="{n}/">{esc(heading)}</a></li>')
+        rows.append("</ol></li>" * bool(open_part))
+        runs = []
+        for number, page in sorted((int(a[2:]), p) for a, p in self.anchors[slug].items() if re.fullmatch(r"p_\d+", a)):
+            if not runs or runs[-1][1] != page:
+                runs.append([number, page])
+        ids = {a: p for a, p in self.anchors[slug].items() if not re.match(r"p_\d+$|fn|opm", a)}
+        data = (json.dumps(d, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c") for d in (names, ids, runs))
+        contents = "\n".join(r for r in rows if r)
+        self.write(path, title, description, frame(f"""<div class="contents">
+<h1>{esc(text["title"])}</h1>
+<p class="facts">{esc(self.facts(text, lang))}</p>
+<h2>{words["contents"]}</h2>
+<ol>
+{contents}
+</ol>
+</div>""") + "\n" + FORWARD % tuple(data), lang)
+
+        for i, (n, (_, part, heading, body, _)) in enumerate(zip(names, pages)):
+            steps = [f'<a href="../">{esc(text["title"])}: {words["contents"].lower()}</a>']
+            if i:
+                steps.insert(0, f'<a rel="prev" href="../{names[i - 1]}/">← {words["previous"]}</a>')
+            if i + 1 < len(names):
+                steps.append(f'<a rel="next" href="../{names[i + 1]}/">{words["next"]} →</a>')
+            steps = f'<nav class="steps" aria-label="{words["chapters"]}">{"".join(steps)}</nav>'
+            place = ", ".join(p for p in (part, heading) if p)
+            self.write(f"{path}/{n}", f"{place} – {title}", f"{text['title']}: {place}", frame(
+                f'<div>\n{steps}\n<article class="text">\n{self.finish(body, text, words, i)}\n</article>\n{steps}\n</div>'), lang)
+
+    # Lists
+
+    def facts(self, text, lang, genre=True):
+        facts = [GENRES[text["genre"]][lang == "en"] if genre else "", text["year"]]
+        if text["minutes"]:
+            facts.append(f"{text['minutes']} {WORDS[lang]['minutes']}")
+        return " · ".join(f for f in facts if f)
+
+    def also(self, text):
+        return f' <span class="also">({esc(" / ".join(text["other_titles"]))})</span>' if text["other_titles"] else ""
+
+    def others(self, text, lang):
+        return " · ".join(f'<a href="{{root}}vaerker/{s}/">{VERSIONS[lang][k]}</a>' for k, s in text["versions"].items()
+                          if s in self.texts and s != text["slug"])
+
+    def cards(self, items, lang="da"):
+        out = []
+        for t in items:
+            img = t["image"] and self.images.tag(t["image"], "{root}", small=True)
+            out.append(f"""<li class="card">{img or ""}
+<h3><a href="{{root}}vaerker/{t["slug"]}/">{esc(t["title"])}</a>{self.also(t)}</h3>
+<p class="facts">{esc(self.facts(t, lang, genre=False))}</p>
+{f"<p>{esc(t['incipit'])}</p>" if t["incipit"] else ""}
+<p class="others">{self.others(t, lang)}</p></li>""")
+        return '<ul class="cards">\n' + "\n".join(out) + "\n</ul>"
+
+    def rows(self, items, lang="da"):
+        out = []
+        for t in sorted(items, key=alphabetical):
+            facts, others = esc(self.facts(t, lang, genre=False)), self.others(t, lang)
+            out.append(f'<li><a href="{{root}}vaerker/{t["slug"]}/">{esc(t["title"])}</a>{self.also(t)}'
+                       f' <small>{" · ".join(f for f in (facts, others) if f)}</small></li>')
+        return '<ul class="list">\n' + "\n".join(out) + "\n</ul>"
+
+    def genres(self, works, lang="da"):
+        out = []
+        for g, names in GENRES.items():
+            if count := sum(t["genre"] == g for t in works):
+                out.append(f'<li class="card"><h3><a href="{{root}}vaerker/#{g}">{names[lang == "en"]}</a></h3>\n'
+                           f'<p class="facts">{count} {WORDS[lang]["works"]}</p></li>')
+        return '<ul class="cards">\n' + "\n".join(out) + "\n</ul>"
+
+    def articles(self):
         return '<ul class="cards">\n' + "\n".join(
-            f'<li class="card">{images.tag(p["image"], root) or ""}\n'
-            f'<h3><a href="{root}{p["slug"]}/">{esc(p["title"])}</a></h3>\n<p>{esc(p["description"])}</p></li>'
-            for p in pages if p.get("article")) + "\n</ul>"
+            f'<li class="card">{self.images.tag(p["image"], "{root}", small=True) or ""}\n'
+            f'<h3><a href="{{root}}{p["slug"]}/">{esc(p["title"])}</a></h3>\n<p>{esc(p["description"])}</p></li>'
+            for p in self.pages if p.get("article")) + "\n</ul>"
 
-    write("vaerker", "Værker – hcandersen.dk", "H.C. Andersens værker",
-          f'<section>\n<p class="kicker">Oversigt over forfatterskabet</p>\n<h1>Udforsk H.C. Andersens værker</h1>\n{grid(works, "../")}\n</section>', "../")
-    write("artikler", "Artikler – hcandersen.dk", "Artikler om H.C. Andersens værker",
-          f'<section>\n<p class="kicker">Artikler</p>\n<h1>Artikler om H.C. Andersens værker</h1>\n{article_grid("../")}\n</section>', "../")
-    tales = [t for t in works if t["genre"] == "tale"]
-    write("", "hcandersen.dk", "Læs H.C. Andersens værker", f"""{content("forside", "")}
-<section>
-<p class="kicker">Eventyr</p>
-<h2>Læs de populære eventyr</h2>
-{grid(tales, "")}
-</section>
-<section class="panel">
-<p class="kicker">Artikler</p>
-<h2>Dyk ned i forfatterskabet</h2>
-{article_grid("")}
-</section>""", "")
 
-    print(f"{len(texts)} texts, {len(pages)} pages and {len(images.done)} images written to {SITE}")
-    for name in sorted(images.missing):
-        print(f"  image not found, left out: {name}")
+def works_json(texts):
+    """One entry per work with all its versions: the data the old database held."""
+    keep = ("slug", "title", "year", "incipit", "minutes", "popularity", "image", "sections")
+    out = []
+    for slug, t in texts.items():
+        if t["kind"] == "originalDanish":
+            versions = {k: {f: texts[s][f] for f in keep if texts[s][f]} for k, s in t["versions"].items() if s in texts}
+            out.append({"slug": slug, "genre": t["genre"], "themes": t["themes"],
+                        "other_titles": t["other_titles"], "versions": versions})
+    return json.dumps(out, ensure_ascii=False, separators=(",", ":"))
+
+
+def main():
+    config, local = load("site.toml"), load("local.toml")
+    if others := [f for f in SITE.rglob("*") if f.is_file() and f.suffix not in WRITTEN]:
+        sys.exit(f"_site/ is emptied by every build. Move your own files out first, e.g. {others[0]}")
+    for d in (WORK / "odd", SITE):
+        if d.exists():
+            shutil.rmtree(d)
+        d.mkdir(parents=True)
+    (SITE / "assets").mkdir()
+    (SITE / ".nojekyll").touch()
+
+    for name in ODD_FILES:
+        shutil.copy(Path(local["odd"]) / name, WORK / "odd")
+    odd = (WORK / "odd/sv.odd").read_text(encoding="utf-8")
+    if SLOW_LOOKUP not in odd:
+        sys.exit("sv.odd looks up word comments in a new way. Update SLOW_LOOKUP in build.py.")
+    (WORK / "odd/sv.odd").write_text(odd.replace(SLOW_LOOKUP, "tp:word_comment($get(.), $n)"), encoding="utf-8")
+
+    files = sorted(Path(local["works"]).glob("*.xml"))
+    texts = {p.stem: tei.read_header(p) for p in files}
+    problems = tei.link_versions(texts)
+    add_other_titles(texts, config["also_known_as"])
+    if chosen := sys.argv[1:]:
+        if unknown := set(chosen) - set(texts):
+            sys.exit(f"No such text: {', '.join(unknown)}")
+        texts, files = {s: texts[s] for s in chosen}, [p for p in files if p.stem in chosen]
+
+    # Longest first, so that no process is left with a novel at the end
+    files.sort(key=lambda p: -texts[p.stem]["words"])
+    tei.start()
+    site_css, book_css = tei.stylesheets()
+    with (tempfile.TemporaryDirectory() as folder,
+          ProcessPoolExecutor(initializer=tei.start_worker, initargs=(folder,)) as pool):
+        rendered = dict(pool.map(tei.render, files, [texts[p.stem]["words"] > LONG for p in files]))
+
+    own_css = (HERE / "assets/site.css").read_text(encoding="utf-8")
+    (SITE / "assets/site.css").write_text(site_css + "\n" + own_css, encoding="utf-8", newline="\n")
+    shutil.copy(HERE / "assets/logo.svg", SITE / "assets")
+    (SITE / "works.json").write_text(works_json(texts), encoding="utf-8")
+
+    images = Images(local["images"])
+    site = Site(config, texts, rendered, images)
+    for slug, pages in rendered.items():
+        site.work(slug, pages)
+        site.redirect(f"en/vaerker/{slug}", f"vaerker/{slug}/")
+        words = WORDS["en" if texts[slug]["kind"] == "britishEnglish" else "da"]
+        write_epub(SITE / "vaerker" / slug / f"{slug}.epub", texts[slug], [(p[1], p[2], p[4]) for p in pages],
+                   book_css, f"{config['live']}/vaerker/{slug}/", words)
+
+    for p in site.pages:
+        kind = "article" if p.get("article") else "info"
+        site.write(p["slug"], f"{p['title']} – hcandersen.dk", p["description"],
+                   f'<div class="page {kind}">\n{site.content(p["slug"])}</div>', p["slug"].startswith("en/") and "en" or "da")
+    for old, new in config["redirects"].items():
+        site.redirect(old, new)
+
+    danish = [t for t in texts.values() if t["kind"] == "originalDanish"]
+    english = [t for t in texts.values() if t["kind"] == "britishEnglish"]
+
+    def popular(items):
+        return sorted((t for t in items if t["genre"] == "tale"), key=lambda t: (-t["popularity"], alphabetical(t)))[:10]
+
+    def section(kicker, heading, body, level=1, panel=False):
+        return (f'<section{" class=\"panel\"" * panel}>\n<p class="kicker">{kicker}</p>\n'
+                f"<h{level}>{heading}</h{level}>\n{body}\n</section>")
+
+    groups = {g: [t for t in danish if t["genre"] == g] for g in GENRES}
+    jump = '<p class="jump">' + " ".join(f'<a href="#{g}">{GENRES[g][0]}</a>' for g, ts in groups.items() if ts) + "</p>\n"
+    site.write("vaerker", "Værker – hcandersen.dk", "H.C. Andersens værker", section(
+        "Oversigt over forfatterskabet", "Udforsk H.C. Andersens værker",
+        jump + "\n".join(f'<h2 id="{g}">{GENRES[g][0]}</h2>\n{site.rows(ts)}' for g, ts in groups.items() if ts)))
+    site.write("alle-vaerker", "Alle værker – hcandersen.dk", "Alle H.C. Andersens værker efter genre", section(
+        "Alle værker", "Gå på opdagelse blandt alle H.C. Andersens værker", site.genres(danish)))
+    site.write("artikler", "Artikler – hcandersen.dk", "Artikler om H.C. Andersens værker", section(
+        "Alle artikler", "Alle artikler om H.C. Andersens værker", site.articles()))
+    site.write("", "hcandersen.dk", "Læs H.C. Andersens værker", "\n".join([
+        site.content("forside"),
+        section("Eventyr", "Læs de populære eventyr", site.cards(popular(danish)), 2),
+        section("Alle værker", "Find værker efter genre", site.genres(danish), 2),
+        section("Artikler", "Dyk ned i forfatterskabet", site.articles(), 2, panel=True)]))
+
+    site.write("en/works", "Tales – hcandersen.dk", "Hans Christian Andersen’s fairy tales and stories in English", section(
+        "Fairy tales and stories", "All fairy tales and stories in English", site.rows(english, "en")), "en")
+    site.write("en/all-works", "All works – hcandersen.dk", "All works by Hans Christian Andersen, in Danish", section(
+        "All works (Danish)", "Explore all works by Hans Christian Andersen", site.genres(danish, "en")), "en")
+    site.write("en", "hcandersen.dk", "Read Hans Christian Andersen’s fairy tales and stories in English", "\n".join([
+        site.content("en/forside"),
+        section("Fairy tales and stories", "Read the popular tales", site.cards(popular(english), "en"), 2)]), "en")
+
+    print(f"{len(texts)} texts, {len(site.pages)} pages and {len(images.done)} images written to {SITE}")
+    for line in problems + [f"image not found, left out: {n}" for n in sorted(images.missing)]:
+        print(" ", line)
 
 
 if __name__ == "__main__":
