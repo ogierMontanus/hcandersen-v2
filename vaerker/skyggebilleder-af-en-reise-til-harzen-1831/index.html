@@ -55,9 +55,11 @@
 </div>
 <script>
 (function () {
-  var pages = ["div0023","div0026","div0027","div0028","div0029","div0030","div0031","div0032","div0033","div0034","div0035","div0036","div0037"], ids = {"div0023":0,"div0026":1,"div0027":2,"div0028":3,"div0029":4,"div0030":5,"div0031":6,"div0032":7,"div0033":8,"div0034":9,"div0035":10,"div0036":11,"div0037":12,"skyggebilleder-af-en-reise-til-harzen-det-sachsiske-schweitz-etc-etc-i-sommeren-1831":0,"div0024":0,"div0025":0,"div0038":12}, paragraphs = [[55,0],[86,1],[138,2],[174,3],[225,4],[289,5],[317,6],[349,7],[370,8],[412,9],[435,10],[490,11],[533,12]];
+  var pages = ["div0023","div0026","div0027","div0028","div0029","div0030","div0031","div0032","div0033","div0034","div0035","div0036","div0037"], ids = {"div0023":0,"div0026":1,"div0027":2,"div0028":3,"div0029":4,"div0030":5,"div0031":6,"div0032":7,"div0033":8,"div0034":9,"div0035":10,"div0036":11,"div0037":12,"skyggebilleder-af-en-reise-til-harzen-det-sachsiske-schweitz-etc-etc-i-sommeren-1831":0,"div0024":0,"div0025":0,"div0038":12}, paragraphs = [[55,0],[86,1],[138,2],[174,3],[225,4],[289,5],[317,6],[349,7],[370,8],[412,9],[435,10],[490,11],[533,12]], old = {};
   function go() {
-    var id = decodeURIComponent(location.hash.slice(1)), n = /^p_(\d+)$/.exec(id), page = ids[id];
+    var id = decodeURIComponent(location.hash.slice(1));
+    if (!(id in ids)) id = old[id] || id.split("#").pop();
+    var n = /^p_(\d+)$/.exec(id), page = ids[id];
     if (n) paragraphs.forEach(function (run) { if (run[0] <= +n[1]) page = run[1]; });
     if (page !== undefined) location.replace(pages[page] + "/#" + encodeURIComponent(id));
   }

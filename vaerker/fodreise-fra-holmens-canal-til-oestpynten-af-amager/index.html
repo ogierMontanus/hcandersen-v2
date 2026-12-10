@@ -56,9 +56,11 @@
 </div>
 <script>
 (function () {
-  var pages = ["div0052","div0053","div0054","div0055","div0056","div0057","div0058","div0059","div0060","div0061","div0062","div0063","div0064","div0065"], ids = {"div0052":0,"div0053":1,"div0054":2,"div0055":3,"div0056":4,"div0057":5,"div0058":6,"div0059":7,"div0060":8,"div0061":9,"div0062":10,"div0063":11,"div0064":12,"div0065":13,"fodreise-fra-holmens-canal-til-oestpynten-af-amager-i-aarene-1828-og-1829":0,"div0135":13}, paragraphs = [[182,0],[185,1],[202,2],[244,3],[263,4],[277,5],[287,6],[333,7],[368,8],[388,9],[447,10],[483,11],[484,12],[529,13]];
+  var pages = ["div0052","div0053","div0054","div0055","div0056","div0057","div0058","div0059","div0060","div0061","div0062","div0063","div0064","div0065"], ids = {"div0052":0,"div0053":1,"div0054":2,"div0055":3,"div0056":4,"div0057":5,"div0058":6,"div0059":7,"div0060":8,"div0061":9,"div0062":10,"div0063":11,"div0064":12,"div0065":13,"fodreise-fra-holmens-canal-til-oestpynten-af-amager-i-aarene-1828-og-1829":0,"div0135":13}, paragraphs = [[182,0],[185,1],[202,2],[244,3],[263,4],[277,5],[287,6],[333,7],[368,8],[388,9],[447,10],[483,11],[484,12],[529,13]], old = {};
   function go() {
-    var id = decodeURIComponent(location.hash.slice(1)), n = /^p_(\d+)$/.exec(id), page = ids[id];
+    var id = decodeURIComponent(location.hash.slice(1));
+    if (!(id in ids)) id = old[id] || id.split("#").pop();
+    var n = /^p_(\d+)$/.exec(id), page = ids[id];
     if (n) paragraphs.forEach(function (run) { if (run[0] <= +n[1]) page = run[1]; });
     if (page !== undefined) location.replace(pages[page] + "/#" + encodeURIComponent(id));
   }

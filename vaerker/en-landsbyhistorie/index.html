@@ -47,9 +47,11 @@
 </div>
 <script>
 (function () {
-  var pages = ["div0064","div0079","div0092","div0098","div0110"], ids = {"div0064":0,"div0079":1,"div0092":2,"div0098":3,"div0110":4,"en-landsbyhistorie":0,"div0065":0,"div0066":0,"div0067":0,"div0068":0,"div0069":0,"div0070":0,"div0071":0,"div0072":0,"div0073":0,"div0074":0,"div0075":0,"div0076":0,"div0077":0,"div0078":0,"div0080":1,"div0081":1,"div0082":1,"div0083":1,"div0084":1,"div0085":1,"div0086":1,"div0087":1,"div0088":1,"div0089":1,"div0090":1,"div0091":1,"div0093":2,"div0094":2,"div0095":2,"div0096":2,"div0097":2,"div0099":3,"div0100":3,"div0101":3,"div0102":3,"div0103":3,"div0104":3,"div0105":3,"div0106":3,"div0107":3,"div0108":3,"div0109":3,"div0111":4,"div0112":4,"div0113":4,"div0114":4,"div0115":4}, paragraphs = [[685,0],[960,1],[1152,2],[1229,3],[1341,4]];
+  var pages = ["div0064","div0079","div0092","div0098","div0110"], ids = {"div0064":0,"div0079":1,"div0092":2,"div0098":3,"div0110":4,"en-landsbyhistorie":0,"div0065":0,"div0066":0,"div0067":0,"div0068":0,"div0069":0,"div0070":0,"div0071":0,"div0072":0,"div0073":0,"div0074":0,"div0075":0,"div0076":0,"div0077":0,"div0078":0,"div0080":1,"div0081":1,"div0082":1,"div0083":1,"div0084":1,"div0085":1,"div0086":1,"div0087":1,"div0088":1,"div0089":1,"div0090":1,"div0091":1,"div0093":2,"div0094":2,"div0095":2,"div0096":2,"div0097":2,"div0099":3,"div0100":3,"div0101":3,"div0102":3,"div0103":3,"div0104":3,"div0105":3,"div0106":3,"div0107":3,"div0108":3,"div0109":3,"div0111":4,"div0112":4,"div0113":4,"div0114":4,"div0115":4}, paragraphs = [[685,0],[960,1],[1152,2],[1229,3],[1341,4]], old = {"mel-hans-naber-ick-hebb-et-ju-togebracht i-verden-har-man-mig-slaengt-hen jeg-spiller-dem-en-streg-igjen- alt-gammelt-og-gjemt lad-det-vaere-glemt jeg-forfra-begynder-nu-er-det-bestemt det-som-ma":"p_00992"};
   function go() {
-    var id = decodeURIComponent(location.hash.slice(1)), n = /^p_(\d+)$/.exec(id), page = ids[id];
+    var id = decodeURIComponent(location.hash.slice(1));
+    if (!(id in ids)) id = old[id] || id.split("#").pop();
+    var n = /^p_(\d+)$/.exec(id), page = ids[id];
     if (n) paragraphs.forEach(function (run) { if (run[0] <= +n[1]) page = run[1]; });
     if (page !== undefined) location.replace(pages[page] + "/#" + encodeURIComponent(id));
   }

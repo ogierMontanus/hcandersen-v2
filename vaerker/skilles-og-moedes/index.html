@@ -3308,6 +3308,19 @@ ham, som jeg kjender Dig! han vilde vist ikke være saa trofast, som Du! men det
 <p>Tekstens licens: <a href="https://creativecommons.org/licenses/by/4.0/">Creative Commons, Attribution 4.0 International (CC BY 4.0)</a></p>
 </aside>
 </div>
+<script>
+(function () {
+  var old = {"skilles-og-moedes/#anden-afdeling fem-og-tyve-aar-derefter vaudeville-i-een-act personerne gesandten diego-hans-soen johan-meibum-agent-i-helsingoeer fru-meibum hanne-deres-datter augusta-hansen-enke louise-hen":"anden-afdeling","skilles-og-moedes/#foerste-afdeling spanierne-i-odense vaudeville-i-een-act personerne francesco-spansk-officier-ved-regimentet-zamora meibum-gjaestgiver augusta johan hans-boern ludvig-hansen-muursvend kjoega":"foerste-afdeling","skilles-og-moedes/#foerste-afdeling spanierne-i-odense vaudeville-i-een-act personerne francesco-spansk-officier-ved-regimentet-zamora meibum-gjaestgiver augustahans-boern johan ludvig-hansen-muursvend kjoegaard":"foerste-afdeling"};
+  function go() {
+    var id = decodeURIComponent(location.hash.slice(1));
+    if (!id || document.getElementById(id)) return;
+    id = old[id] || id.split("#").pop();
+    if (document.getElementById(id)) location.replace("#" + encodeURIComponent(id));
+  }
+  addEventListener("hashchange", go);
+  go();
+})();
+</script>
 </main>
 <footer class="site-footer">
 <p><strong>H.C. Andersen Centret</strong><br>Albani Torv 6 – 5000 Odense C<br><a href="https://www.sdu.dk/hca">www.sdu.dk/hca</a></p>

@@ -61,9 +61,11 @@
 </div>
 <script>
 (function () {
-  var pages = ["div0057","div0058","div0059","div0060","div0061","div0062","div0063","div0064","div0065","div0066","div0067","div0068","div0069","div0070","div0071","div0072","div0073","div0074","div0075"], ids = {"div0057":0,"div0058":1,"div0059":2,"div0060":3,"div0061":4,"div0062":5,"div0063":6,"div0064":7,"div0065":8,"div0066":9,"div0067":10,"div0068":11,"div0069":12,"div0070":13,"div0071":14,"div0072":15,"div0073":16,"div0074":17,"div0075":18,"i-spanien":0}, paragraphs = [[588,0],[613,1],[646,2],[670,3],[684,4],[697,5],[714,6],[737,7],[788,8],[893,9],[932,10],[991,11],[1011,12],[1052,13],[1071,14],[1083,15],[1114,16],[1141,17],[1171,18]];
+  var pages = ["div0057","div0058","div0059","div0060","div0061","div0062","div0063","div0064","div0065","div0066","div0067","div0068","div0069","div0070","div0071","div0072","div0073","div0074","div0075"], ids = {"div0057":0,"div0058":1,"div0059":2,"div0060":3,"div0061":4,"div0062":5,"div0063":6,"div0064":7,"div0065":8,"div0066":9,"div0067":10,"div0068":11,"div0069":12,"div0070":13,"div0071":14,"div0072":15,"div0073":16,"div0074":17,"div0075":18,"i-spanien":0}, paragraphs = [[588,0],[613,1],[646,2],[670,3],[684,4],[697,5],[714,6],[737,7],[788,8],[893,9],[932,10],[991,11],[1011,12],[1052,13],[1071,14],[1083,15],[1114,16],[1141,17],[1171,18]], old = {};
   function go() {
-    var id = decodeURIComponent(location.hash.slice(1)), n = /^p_(\d+)$/.exec(id), page = ids[id];
+    var id = decodeURIComponent(location.hash.slice(1));
+    if (!(id in ids)) id = old[id] || id.split("#").pop();
+    var n = /^p_(\d+)$/.exec(id), page = ids[id];
     if (n) paragraphs.forEach(function (run) { if (run[0] <= +n[1]) page = run[1]; });
     if (page !== undefined) location.replace(pages[page] + "/#" + encodeURIComponent(id));
   }

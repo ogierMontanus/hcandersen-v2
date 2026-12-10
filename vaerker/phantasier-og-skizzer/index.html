@@ -3147,6 +3147,19 @@ tion<span class="tei-seg tei-seg10 txtcomment alternate" tabindex="0"><span>◀<
 <p>Tekstens licens: <a href="https://creativecommons.org/licenses/by/4.0/">Creative Commons, Attribution 4.0 International (CC BY 4.0)</a></p>
 </aside>
 </div>
+<script>
+(function () {
+  var old = {"phantasier-og-skizzer/#-ja-fyen-er-ret-et-herligt-land":"ja-fyen-er-ret-et-herligt-land","phantasier-og-skizzer/#der-var-engang-en-enke-":"der-var-engang-en-enke","phantasier-og-skizzer/#hjertets-melodier/#en-digter-verden-er-saa-navnløs-stor":"en-digter-verden-er-saa-navnloes-stor","phantasier-og-skizzer/#hjertets-melodier/#jeg-elsker-dig--dig-som-jeg-ei-tør-sige":"jeg-elsker-dig-dig-som-jeg-ei-toer-sige","phantasier-og-skizzer/#hjertets-melodier/#man-har-et-sagn--et-eventyr":"man-har-et-sagn-et-eventyr","phantasier-og-skizzer/#hjertets-melodier/#min-tanke-er-et-mægtigt-fjeld":"min-tanke-er-et-maegtigt-fjeld","phantasier-og-skizzer/#hjertets-melodier/#to-brune-øine-jeg-nyelig-saae":"to-brune-oeine-jeg-nyelig-saae","phantasier-og-skizzer/#studier-efter-naturen/#vort-landskab-her-er-næsten-fladt":"vort-landskab-her-er-naesten-fladt","til-laeserne":"til-laeserne-til-recensenterne","til-recensenterne":"p_00386","vort-landskab-her-er-næsten-fladt":"vort-landskab-her-er-naesten-fladt","ørkenens-søn-den-vilde-hengst-jeg-tumler":"den-vilde-hengst-jeg-tumler"};
+  function go() {
+    var id = decodeURIComponent(location.hash.slice(1));
+    if (!id || document.getElementById(id)) return;
+    id = old[id] || id.split("#").pop();
+    if (document.getElementById(id)) location.replace("#" + encodeURIComponent(id));
+  }
+  addEventListener("hashchange", go);
+  go();
+})();
+</script>
 </main>
 <footer class="site-footer">
 <p><strong>H.C. Andersen Centret</strong><br>Albani Torv 6 – 5000 Odense C<br><a href="https://www.sdu.dk/hca">www.sdu.dk/hca</a></p>

@@ -97,6 +97,19 @@
 <p>Tekstens licens: <a href="https://creativecommons.org/licenses/by/4.0/">Creative Commons, Attribution 4.0 International (CC BY 4.0)</a></p>
 </aside>
 </div>
+<script>
+(function () {
+  var old = {"deviser-med-presenterne-paa-et-juletraee/#at--du--det-faaer-det-er-dog-jammerskade":"at-du-det-faaer-det-er-dog-jammerskade","deviser-med-presenterne-paa-et-juletraee/#at-løgten-her-er-uden-lys-har-sine-egne-grunde":"at-loegten-her-er-uden-lys-har-sine-egne-grunde","deviser-med-presenterne-paa-et-juletraee/#du-er-et-sjeldent-træ-hvis-grene-stige":"du-er-et-sjeldent-trae-hvis-grene-stige","deviser-med-presenterne-paa-et-juletraee/#her-skiænkes-dig-en-ragekniv-du-gamle-kaade-unge":"her-skiaenkes-dig-en-ragekniv-du-gamle-kaade-unge","deviser-med-presenterne-paa-et-juletraee/#hør-sandheds-røst-fra-juletræets-grene":"hoer-sandheds-roest-fra-juletraeets-grene","deviser-med-presenterne-paa-et-juletraee/#tag-denne-østers--hør-vor-sandheds-stemme":"tag-denne-oesters-hoer-vor-sandheds-stemme","p_00622":"her-skiaenkes-dig-en-ragekniv-du-gamle-kaade-unge","p_00630":"hoer-sandheds-roest-fra-juletraeets-grene","p_00631":"at-du-det-faaer-det-er-dog-jammerskade"};
+  function go() {
+    var id = decodeURIComponent(location.hash.slice(1));
+    if (!id || document.getElementById(id)) return;
+    id = old[id] || id.split("#").pop();
+    if (document.getElementById(id)) location.replace("#" + encodeURIComponent(id));
+  }
+  addEventListener("hashchange", go);
+  go();
+})();
+</script>
 </main>
 <footer class="site-footer">
 <p><strong>H.C. Andersen Centret</strong><br>Albani Torv 6 – 5000 Odense C<br><a href="https://www.sdu.dk/hca">www.sdu.dk/hca</a></p>

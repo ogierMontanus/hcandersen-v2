@@ -49,9 +49,11 @@
 </div>
 <script>
 (function () {
-  var pages = ["div0059","div0060","div0061","div0062","div0063","div0064","div0065"], ids = {"div0059":0,"div0060":1,"div0061":2,"div0062":3,"div0063":4,"div0064":5,"div0065":6,"mit-eget-eventyr-uden-digtning":0}, paragraphs = [[107,0],[143,1],[156,2],[169,3],[182,4],[195,5],[246,6]];
+  var pages = ["div0059","div0060","div0061","div0062","div0063","div0064","div0065"], ids = {"div0059":0,"div0060":1,"div0061":2,"div0062":3,"div0063":4,"div0064":5,"div0065":6,"mit-eget-eventyr-uden-digtning":0}, paragraphs = [[107,0],[143,1],[156,2],[169,3],[182,4],[195,5],[246,6]], old = {};
   function go() {
-    var id = decodeURIComponent(location.hash.slice(1)), n = /^p_(\d+)$/.exec(id), page = ids[id];
+    var id = decodeURIComponent(location.hash.slice(1));
+    if (!(id in ids)) id = old[id] || id.split("#").pop();
+    var n = /^p_(\d+)$/.exec(id), page = ids[id];
     if (n) paragraphs.forEach(function (run) { if (run[0] <= +n[1]) page = run[1]; });
     if (page !== undefined) location.replace(pages[page] + "/#" + encodeURIComponent(id));
   }

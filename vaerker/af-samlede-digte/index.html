@@ -551,6 +551,19 @@
 <p>Tekstens licens: <a href="https://creativecommons.org/licenses/by/4.0/">Creative Commons, Attribution 4.0 International (CC BY 4.0)</a></p>
 </aside>
 </div>
+<script>
+(function () {
+  var old = {"af-samlede-digte/#af-epigrammatiske-digte/#du-som-saa-ofte-læste-i-mit-hjerte":"du-som-saa-ofte-laeste-i-mit-hjerte","af-samlede-digte/#af-epigrammatiske-digte/#hvad-hjertet-drømte-hvad-øiet-saae":"hvad-hjertet-droemte-hvad-oeiet-saae","af-samlede-digte/#af-epigrammatiske-digte/#lad-ei-vort-venskabs-skjønne-drømmeland":"lad-ei-vort-venskabs-skjoenne-droemmeland","af-samlede-digte/#af-epigrammatiske-digte/#skjøn-paa-det-mens-du-har-mig":"skjoen-paa-det-mens-du-har-mig","p_01133":"jeg-droemte-jeg-var-en-lille-fugl","p_01177":"mellem-skovens-graner-her"};
+  function go() {
+    var id = decodeURIComponent(location.hash.slice(1));
+    if (!id || document.getElementById(id)) return;
+    id = old[id] || id.split("#").pop();
+    if (document.getElementById(id)) location.replace("#" + encodeURIComponent(id));
+  }
+  addEventListener("hashchange", go);
+  go();
+})();
+</script>
 </main>
 <footer class="site-footer">
 <p><strong>H.C. Andersen Centret</strong><br>Albani Torv 6 – 5000 Odense C<br><a href="https://www.sdu.dk/hca">www.sdu.dk/hca</a></p>

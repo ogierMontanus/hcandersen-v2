@@ -76,9 +76,11 @@
 </div>
 <script>
 (function () {
-  var pages = ["tilegnelse","div0022","div0023","div0024","div0025","div0026","div0027","div0028","div0029","div0030","div0031","div0032","div0033","div0034","div0035","div0037","div0038","div0039","div0040","div0041","div0042","div0043","div0044","div0045","div0046","div0047","div0048","div0049","div0050"], ids = {"[tilegnelse]":0,"div0022":1,"div0023":2,"div0024":3,"div0025":4,"div0026":5,"div0027":6,"div0028":7,"div0029":8,"div0030":9,"div0031":10,"div0032":11,"div0033":12,"div0034":13,"div0035":14,"div0037":15,"div0038":16,"div0039":17,"div0040":18,"div0041":19,"div0042":20,"div0043":21,"div0044":22,"div0045":23,"div0046":24,"div0047":25,"div0048":26,"div0049":27,"div0050":28,"improvisatoren":0,"div0021":0,"div0036":0}, paragraphs = [[1,0],[2,1],[17,2],[53,3],[86,4],[111,5],[138,6],[160,7],[204,8],[248,9],[268,10],[318,11],[377,12],[427,13],[464,14],[525,15],[596,16],[652,17],[682,18],[703,19],[797,20],[861,21],[975,22],[989,23],[1093,24],[1123,25],[1188,26],[1242,27],[1304,28]];
+  var pages = ["tilegnelse","div0022","div0023","div0024","div0025","div0026","div0027","div0028","div0029","div0030","div0031","div0032","div0033","div0034","div0035","div0037","div0038","div0039","div0040","div0041","div0042","div0043","div0044","div0045","div0046","div0047","div0048","div0049","div0050"], ids = {"[tilegnelse]":0,"div0022":1,"div0023":2,"div0024":3,"div0025":4,"div0026":5,"div0027":6,"div0028":7,"div0029":8,"div0030":9,"div0031":10,"div0032":11,"div0033":12,"div0034":13,"div0035":14,"div0037":15,"div0038":16,"div0039":17,"div0040":18,"div0041":19,"div0042":20,"div0043":21,"div0044":22,"div0045":23,"div0046":24,"div0047":25,"div0048":26,"div0049":27,"div0050":28,"improvisatoren":0,"div0021":0,"div0036":0}, paragraphs = [[1,0],[2,1],[17,2],[53,3],[86,4],[111,5],[138,6],[160,7],[204,8],[248,9],[268,10],[318,11],[377,12],[427,13],[464,14],[525,15],[596,16],[652,17],[682,18],[703,19],[797,20],[861,21],[975,22],[989,23],[1093,24],[1123,25],[1188,26],[1242,27],[1304,28]], old = {};
   function go() {
-    var id = decodeURIComponent(location.hash.slice(1)), n = /^p_(\d+)$/.exec(id), page = ids[id];
+    var id = decodeURIComponent(location.hash.slice(1));
+    if (!(id in ids)) id = old[id] || id.split("#").pop();
+    var n = /^p_(\d+)$/.exec(id), page = ids[id];
     if (n) paragraphs.forEach(function (run) { if (run[0] <= +n[1]) page = run[1]; });
     if (page !== undefined) location.replace(pages[page] + "/#" + encodeURIComponent(id));
   }
