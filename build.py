@@ -21,14 +21,14 @@ import zipfile
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from string import Template
-from urllib.parse import unquote
+from urllib.parse import quote, unquote
 
 import texts as tei
 from ebook import write_epub
 
 HERE = Path(__file__).parent
 WORK, SITE = HERE / ".build", HERE / "_site"
-WRITTEN = {".html", ".css", ".svg", ".webp", ".json", ".epub", ".pdf", ".js", ""}
+WRITTEN = {".html", ".css", ".svg", ".webp", ".json", ".epub", ".pdf", ".js", ".txt", ".xml", ""}
 # The edition's own rules (sv.odd) are laid on top of works.odd from andersen-data,
 # which extends the teipublisher.odd that comes with opm. Both data sets share that base.
 ODD_FILES = {"odd": ("sv.odd", "sv-custom.css"), "manuscripts_odd": ("works.odd",)}
@@ -36,6 +36,7 @@ ODD_FILES = {"odd": ("sv.odd", "sv-custom.css"), "manuscripts_odd": ("works.odd"
 ADDRESS = '<elementSpec ident="address" mode="add"><model behaviour="block"/></elementSpec>\n</schemaSpec>'
 OLD_BASE, NEW_BASE = 'source="teipublisher.odd"', 'source="works.odd"'
 SLOW_LOOKUP = "$get(.)/ancestor::TEI//table[@rend='textcomments']//row[@xml:id=$n]"
+CORRECTED = "following-sibling::rdg ||"
 NOTE_CELL = "/cell[@type='data-definition']\"/>"
 LONG = 24_000  # works with more words than this get one page per chapter
 
@@ -258,19 +259,27 @@ class Site:
                     for a in re.findall(r'\bid="([^"]+)"', p[3]):
                         found.setdefault(html.unescape(a), i)
                 self.chapters[slug], self.anchors[slug] = names, found
+        self.addresses = []
         self.built = {"/", "/vaerker/", "/alle-vaerker/", "/artikler/", "/en/", "/en/works/", "/en/all-works/"}
         self.built |= {f"/{p['slug']}/" for p in self.pages} | {f"/vaerker/{s}/" for s in texts}
 
     def write(self, path, title, description, body, lang="da"):
         """Write one page. In body, {root} stands for the way back to the front page."""
+        test, file = self.config["test"], SITE / path / "index.html"
+        address = self.config["live"] + (f"/{path}/" if path else "/")
         root = "../" * len([p for p in path.split("/") if p])
-        (SITE / path).mkdir(parents=True, exist_ok=True)
+        if path == "404.html":  # shown at any address, so its links cannot be relative
+            root, file, address = self.config["test_path"] if test else "/", SITE / path, None
+        else:
+            self.addresses.append(address)
+        file.parent.mkdir(parents=True, exist_ok=True)
+        canonical = f'<link rel="canonical" href="{address}">\n' if address else ""
         page = self.layout[lang].substitute(
             title=esc(title), description=esc(description), main=body.replace("{root}", root or "./"), root=root or "./",
-            head='<meta name="robots" content="noindex">\n' if self.config["noindex"] else "",
-            notice=f'<p class="notice">{self.config["notice"][lang]}</p>\n' if self.config["notice"] else "",
+            head='<meta name="robots" content="noindex">\n' if test or not address else canonical,
+            notice=f'<p class="notice">{self.config["notice"][lang]}</p>\n' if test else "",
         )
-        (SITE / path / "index.html").write_text(page, encoding="utf-8", newline="\n")
+        file.write_text(page, encoding="utf-8", newline="\n")
 
     def redirect(self, path, target):
         """A page that only sends the reader on to another address on the site, and to the same place in it."""
@@ -426,14 +435,18 @@ class Site:
 
     def rows(self, items, lang="da"):
         out = []
-        for t in sorted(items, key=alphabetical):
+
+        def popularity(t):
+            return t["popularity"] or self.texts.get(t["versions"].get("originalDanish"), t)["popularity"]
+
+        rank = {t["slug"]: n for n, t in enumerate(sorted(items, key=alphabetical))}
+        for t in sorted(items, key=lambda t: (-popularity(t), rank[t["slug"]])):
             facts, others = esc(self.facts(t, lang, genre=False)), self.others(t, lang)
             original = self.texts.get(t["versions"].get("originalDanish"), t)
             # For the filter: also find Danish texts by their English title and the other way round
             other = self.texts.get(t["versions"].get("britishEnglish" if lang == "da" else "originalDanish"), t)
-            data = {"year": t["year"] or original["year"], "popularity": t["popularity"] or original["popularity"],
-                    "also": other["title"] if other is not t else ""}
-            data = "".join(f' data-{k}="{esc(str(v))}"' for k, v in data.items() if v)
+            data = {"title": rank[t["slug"]], "year": t["year"] or original["year"], "also": other["title"] if other is not t else ""}
+            data = "".join(f' data-{k}="{esc(str(v))}"' for k, v in data.items() if v != "")
             first = f'<q hidden>{esc(t["incipit"])}</q>' if t["incipit"] else ""
             out.append(f'<li data-themes="{" ".join(t["themes"])}"{data}><a href="{{root}}vaerker/{t["slug"]}/">{esc(t["title"])}</a>'
                        f'{self.also(t)} <small>{" · ".join(f for f in (facts, others) if f)}</small>{first}</li>')
@@ -455,8 +468,8 @@ class Site:
                 f'<label class="wide">{words["search"]}<input type="search" name="searchValue" autocomplete="off"></label>\n'
                 + (menu("genre", words["genre"], [("", words["all_genres"], ""), *genres]) if len(genres) > 1 else "")
                 + menu("theme", words["theme"], [("", words["all_themes"], ""), *themes])
-                + menu("sort", words["sort"], [("title", words["by_title"], ""), ("year", words["by_year"], ""),
-                                               ("-popularity", words["by_popularity"], "")])
+                + menu("sort", words["sort"], [("-popularity", words["by_popularity"], ""), ("title", words["by_title"], ""),
+                                               ("year", words["by_year"], "")])
                 + f'<p><span role="status" data-some="{words["some"]}" data-none="{words["none"]}"></span> '
                   f'<button type="reset" hidden>{words["reset"]}</button></p>\n</form>\n')
 
@@ -510,6 +523,9 @@ def main():
     if NOTE_CELL not in odd:
         sys.exit("sv.odd makes footnotes in a new way. Update NOTE_CELL in build.py.")
     odd = odd.replace(NOTE_CELL, NOTE_CELL.replace('"/>', '/node()"/>'))  # the text of the cell, not a table cell
+    if CORRECTED not in odd:
+        sys.exit("sv.odd shows corrected words in a new way. Update CORRECTED in build.py.")
+    odd = odd.replace(CORRECTED, CORRECTED.replace("rdg", "rdg[1]"))  # the printed edition, if several are named
     odd = odd.replace("</schemaSpec>", ADDRESS).replace('output="print"', 'output="typst"')  # opm makes PDF with Typst
     (WORK / "odd/sv.odd").write_text(odd, encoding="utf-8")
 
@@ -600,6 +616,14 @@ def main():
     site.write("en", "hcandersen.dk", "Read Hans Christian Andersen’s fairy tales and stories in English", "\n".join([
         site.content("en/forside"),
         section("Fairy tales and stories", "Read the popular tales", site.cards(popular(english), "en"), 2)]), "en")
+
+    site.write("404.html", "Siden findes ikke – hcandersen.dk", "Siden findes ikke", site.content("404"))
+    (SITE / "sitemap.xml").write_text(
+        '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        + "".join(f"<url><loc>{quote(a, safe=':/')}</loc></url>\n" for a in sorted(site.addresses)) + "</urlset>\n", encoding="utf-8", newline="\n")
+    (SITE / "robots.txt").write_text(f"User-agent: *\nDisallow:\n\nSitemap: {config['live']}/sitemap.xml\n", encoding="utf-8", newline="\n")
+    if not config["test"]:
+        (SITE / "CNAME").write_text(config["live"].removeprefix("https://") + "\n", encoding="utf-8", newline="\n")
 
     print(f"{len(texts)} texts, {len(site.pages)} pages and {len(images.done)} images written to {SITE}")
     for line in problems + [f"image not found, left out: {n}" for n in sorted(images.missing)]:

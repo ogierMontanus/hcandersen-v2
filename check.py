@@ -44,16 +44,18 @@ def letters(counted):
     return out
 
 
-def check_links(pages):
+def check_links(pages, root):
     ids = {path: set(tree.xpath("//@id")) for path, tree in pages.items()}
     for path, tree in pages.items():
-        name = path.parent.relative_to(SITE.resolve()).as_posix()
+        name = path.relative_to(SITE.resolve()).as_posix().removesuffix("/index.html")
         for attr in ("href", "src"):
             for url in set(tree.xpath(f"//@{attr}")):
                 if re.match(r"(https?:|mailto:)", url):
                     continue
                 url, anchor = urldefrag(url)
                 url = unquote(url.split("?")[0])
+                if path.name == "404.html":  # the only page with links from the root
+                    url = url.removeprefix(root) or "./"
                 target = Path(os.path.normpath(path.parent / url)) if url else path
                 if url.endswith((".", "/")):
                     target /= "index.html"
@@ -64,6 +66,20 @@ def check_links(pages):
         for src in tree.xpath("//link[@rel='stylesheet']/@href | //script/@src | //img/@src | //iframe/@src"):
             if src.startswith(("http", "//")):
                 errors.append(f"{name}: loads {src} from another site")
+
+
+def check_search_engines(pages, config):
+    """All pages but redirects and 404 are in the sitemap, and closed to search engines on the test site only."""
+    listed = {unquote(a).removeprefix(config["live"]).strip("/") for a in etree.parse(SITE / "sitemap.xml").xpath("//*[local-name()='loc']/text()")}
+    real = {p.parent.relative_to(SITE.resolve()).as_posix().removeprefix("."): t for p, t in pages.items()
+            if t.xpath("//main") and p.name == "index.html"}
+    for name in listed ^ set(real):
+        errors.append(f"{name}: in the sitemap or on the site, but not both")
+    for name, tree in real.items():
+        if bool(tree.xpath("//meta[@name='robots'][contains(@content, 'noindex')]")) != config["test"]:
+            errors.append(f"{name}: noindex does not fit the setting test in site.toml")
+        if not config["test"] and (own := [a for a in tree.xpath("//a/@href") if a.startswith(config["live"] + "/")]):
+            errors.append(f"{name}: links to a page that is not built: {own[0]}")
 
 
 def check_texts(works, short, redirects, pages):
@@ -87,17 +103,21 @@ def check_texts(works, short, redirects, pages):
         for e in tei.iter("{*}note", "{*}br", "{*}l", "{*}actor"):  # moved or on a line of their own
             e.text, e.tail = f" {e.text or ''}", f" {e.tail or ''}"
         source = words("".join(tei.xpath("//*[local-name()='text']")[0].itertext()))
-        page = Counter()
+        segs = tei.xpath("//*[local-name()='text']//*[local-name()='seg'][not(parent::*[local-name()='choice'])]")
+        starts = sum(e.get("type") == "dfnStart" and not "".join(e.itertext()).strip() for e in segs)
+        page, notes = Counter(), []
         skip = "ancestor::*[contains(@class,'altcontent') or @class='note' or @class='fn-number' or @class='fn-back' or self::small]"
         entry = pages[(folder / "index.html").resolve()]
         chapters = [c for c in folder.iterdir() if c.is_dir()]
         for tree in [pages[(c / "index.html").resolve()] for c in chapters] or [entry]:
             page += words("".join(tree.xpath(f"//article//text()[not({skip})]")))
+            notes += tree.xpath("//*[contains(@class,'txtcomment')]/*[@class='altcontent']")
         if letters(source) != letters(page):
             errors.append(f"{slug}: not on page {dict(source - page)}, only on page {dict(page - source)}")
+        check_comments(slug, notes, len(segs))
         if chapters:
             check_forwarding(slug, tei, entry, folder, pages)
-        check_epub(next(folder.glob("*.epub")), slug, source)
+        check_epub(next(folder.glob("*.epub")), slug, source, len(segs) - starts)
         check_pdf(next(folder.glob("*.pdf")), slug, source)
 
 
@@ -124,13 +144,20 @@ def check_old_sections(pages):
             errors.append(f"{slug}: old_sections.json leads to missing anchors {sorted(lost)[:5]}")
 
 
-def check_epub(path, slug, source):
+def check_comments(name, notes, wanted):
+    """Every marked word must have a comment with something in it."""
+    empty = sum(not re.sub(r"^\s*\d+", "", "".join(n.itertext())).strip() for n in notes)
+    if empty or len(notes) != wanted:
+        errors.append(f"{name}: {len(notes)} comments for {wanted} marked words, {empty} of them empty (see comments.json)")
+
+
+def check_epub(path, slug, source, commented):
     """The e-book must be well formed, complete in itself and hold the whole text."""
     with zipfile.ZipFile(path) as book:
         names = set(book.namelist())
         if book.infolist()[0].filename != "mimetype" or book.infolist()[0].compress_type:
             errors.append(f"{slug}.epub: mimetype must come first, uncompressed")
-        text = Counter()
+        text, notes = Counter(), []
         for n in sorted(names - {"mimetype", "OEBPS/stylesheet.css"}):
             data = book.read(n)
             try:
@@ -147,6 +174,8 @@ def check_epub(path, slug, source):
                     errors.append(f"{slug}.epub: {n} has no #{anchor}")
             if "/text-" in n:
                 text += words("".join(tree.xpath("//*[local-name()='body']//text()")))
+                notes += tree.xpath("//*[local-name()='aside'][contains(@class,'tei-seg')]")
+        check_comments(f"{slug}.epub", notes, commented)
         if letters(source - text) - letters(text - source):
             lost = source - text
             errors.append(f"{slug}.epub: lacks {dict(lost.most_common(8))}")
@@ -183,12 +212,13 @@ def main():
     local = tomllib.loads((HERE / "local.toml").read_text(encoding="utf-8"))
     files = [f for f in SITE.rglob("*") if f.is_file()]
     pages = {f.resolve(): html.fromstring(f.read_bytes().decode("utf-8")) for f in files if f.suffix == ".html"}
-    check_links(pages)
     config = tomllib.loads((HERE / "site.toml").read_text(encoding="utf-8"))
+    check_links(pages, config["test_path"] if config["test"] else "/")
+    check_search_engines(pages, config)
     check_texts(sorted(Path(local["works"]).glob("*.xml")), config["short_addresses"], config["redirects"], pages)
     check_old_sections(pages)
     for f in files:
-        if f.suffix not in {".html", ".css", ".svg", ".webp", ".json", ".epub", ".pdf", ".js", ""}:
+        if f.name not in ("sitemap.xml", "robots.txt") and f.suffix not in {".html", ".css", ".svg", ".webp", ".json", ".epub", ".pdf", ".js", ""}:
             errors.append(f"unexpected file {f.relative_to(SITE)}")
         if f.suffix in {".html", ".css", ".svg", ".json", ".js"}:
             leaks(f.relative_to(SITE), f.read_text(encoding="utf-8"))

@@ -2,6 +2,7 @@
 
 import copy
 import io
+import json
 import os
 import re
 import zipfile
@@ -18,10 +19,13 @@ ID = "{http://www.w3.org/XML/1998/namespace}id"
 KINDS = ("originalDanish", "modernDanish", "britishEnglish")
 # Divisions that get a page of their own when a long work is split
 CHAPTERS = {"chapter", "act", "dedication", "preface"}
+# Comments that the TEI files refer to but have lost, from the edition's full volumes.
+# A value that starts with # names the right comment in the same file.
+LOST = json.loads((Path(__file__).parent / "comments.json").read_text(encoding="utf-8"))
 NAMES = {"dedication": "Tilegnelse", "preface": "Forord"}
 
 
-def parse(path):
+def parse(path, report=False):
     # Text and commentary sometimes share an xml:id, which lxml would reject
     tree = etree.parse(path, etree.XMLParser(collect_ids=False))
     # dfnStart marks the point where a long commented passage begins. If it
@@ -29,7 +33,67 @@ def parse(path):
     for seg in tree.iterfind(f".//{TEI}seg[@type='dfnStart']"):
         if "".join(seg.itertext("*")).strip():
             del seg.attrib["type"]
+    for inner in tree.xpath("//t:seg[@type='dfnEnd' and not(normalize-space())]/t:seg", namespaces=NS):
+        inner.getparent().addprevious(inner)  # two passages that end together
+    for choice in tree.xpath("//t:choice[t:seg][not(@type)]", namespaces=NS):
+        choice.set("type", "unison")  # words sung at the same time, as marked elsewhere
+    # Corrections name the right words as lem, but a few have them as a reading
+    for reading in tree.xpath("//t:app[not(t:lem)]/t:rdg[@wit='HCAC']", namespaces=NS):
+        reading.tag = f"{TEI}lem"
+    missing = complete_comments(tree, LOST.get(Path(path).stem, {}))
+    if missing and report:
+        print(f"  {Path(path).stem}: no comment on", *missing, sep="\n    ")
     return tree
+
+
+def complete_comments(tree, lost):
+    """Connect the words with comments that the file refers to in an irregular way, or that were lost from it.
+
+    Words that have no comment at all keep their text. They are returned as a list.
+    """
+    rows = {r.get(ID) for r in tree.iter(f"{TEI}row") if r.get(ID)
+            and "".join(r.xpath("t:cell[@type='data-definition']//text()", namespaces=NS)).strip()}
+    table = etree.SubElement(tree.getroot(), f"{TEI}table", rend="textcomments")
+    missing, starts = [], []
+    for seg in tree.findall(f"{TEI}text//{TEI}seg"):
+        if seg.getparent().tag == f"{TEI}choice":
+            continue  # sung at the same time, not commented
+        kind, target, anchor = seg.get("type"), seg.get("target", "").strip(), seg.find(f"{TEI}anchor")
+        start = starts.pop() if kind == "dfnEnd" and starts else ""
+        if not target and anchor is not None:  # the reference sits one level too deep
+            target = anchor.get("target", "")
+        known = lost.get(target, "")
+        if known.startswith("#"):
+            target = known[1:]
+        if target not in rows and start in rows:
+            target = start  # the end of a passage has the same comment as its start
+        if target not in rows and (words := known or copied_comment(seg)):
+            words = words.replace("<i>", '<hi rend="italic">').replace("</i>", "</hi>")
+            row = etree.fromstring(f'<row xmlns="{TEI[1:-1]}"><cell type="data-definition">{words}</cell></row>')
+            target = target or f"txtcmnt-copy-{len(table)}"
+            row.set(ID, target)
+            table.append(row)
+            rows.add(target)
+        if kind == "dfnStart":
+            starts.append(target)
+        if target in rows:
+            seg.set("target", target)
+        else:
+            missing.append(f"{target} {plain(seg) or kind}")
+            seg.tag = "no-comment"
+    etree.strip_tags(tree, "no-comment")
+    return missing
+
+
+def copied_comment(seg):
+    """The copy of a comment that an earlier conversion left in XML comments beside the word."""
+    nodes = list(seg)
+    if seg.get("type") == "dfnStart":  # here the copy follows the mark
+        nodes = list(seg.itersiblings())
+    notes = [n.text for n in nodes[:3] if n.tag is etree.Comment]
+    if len(notes) < 2 or not notes[0].startswith("DATA-TERM:"):
+        return ""
+    return notes[1].removeprefix("DATA-DEFINITION:").strip()
 
 
 def plain(element):
@@ -193,7 +257,7 @@ def stylesheets():
 
 def render(path, split, header, address, words):
     """Render one text. Returns its address, its pages (id, part, title, web HTML and e-book XHTML) and its PDF."""
-    tree = parse(path)
+    tree = parse(path, report=True)
     if split:
         pages = chapters(tree)
         everything = set().union(*(p[3] for p in pages))

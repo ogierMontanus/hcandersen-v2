@@ -3,10 +3,15 @@
 # Links to pages that are not built here go to the live site.
 live = "https://hcandersen.dk"
 
-# Ask search engines to stay away while this is a test site
-noindex = true
+# While this is a test site, search engines are asked to stay away and every page
+# has the notice below. With false, the build is ready for the domain in "live":
+# no notice, open to search engines, and a CNAME file that tells GitHub the domain.
+test = true
 
-# Shown at the top of every page. To drop it, replace this table with notice = "" above.
+# Where the test site is found on its server
+test_path = "/hcandersen-v2/"
+
+# Shown at the top of every page on the test site
 [notice]
 da = 'Testudgave. Den officielle udgave findes på <a href="https://hcandersen.dk/">hcandersen.dk</a>.'
 en = 'Test version. The official edition is at <a href="https://hcandersen.dk/en/">hcandersen.dk</a>.'

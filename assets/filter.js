@@ -6,8 +6,8 @@
   var lists = Array.from(document.querySelectorAll(".list")).map(function (list) {
     return { list: list, heading: list.previousElementSibling, items: Array.from(list.children).map(function (li, i) {
       var first = li.querySelector("q");
-      return { li: li, first: first, order: i, themes: li.dataset.themes.split(" "), year: parseInt(li.dataset.year, 10) || 9999,
-        popularity: +li.dataset.popularity, names: plain(li.querySelector("a").textContent + " " +
+      return { li: li, first: first, order: i, title: +li.dataset.title, themes: li.dataset.themes.split(" "), year: parseInt(li.dataset.year, 10) || 9999,
+        names: plain(li.querySelector("a").textContent + " " +
           (li.querySelector(".also") || { textContent: "" }).textContent + " " + (li.dataset.also || "")),
         opening: plain(first ? first.textContent : "") };
     }) };
@@ -60,8 +60,9 @@
         count += hit;
       });
       part.items.slice().sort(function (a, b) {
-        return (value.sort === "year" ? a.year - b.year : value.sort === "-popularity" ? b.popularity - a.popularity : 0) ||
-          a.order - b.order;
+        // The page itself is sorted by popularity
+        return value.sort === "year" ? a.year - b.year || a.title - b.title :
+          value.sort === "title" ? a.title - b.title : a.order - b.order;
       }).forEach(function (item) { part.list.append(item.li); });
       part.list.hidden = !count;
       if (part.heading.tagName === "H2") part.heading.hidden = !count;
