@@ -245,38 +245,22 @@ section + h1[class^="tei-titlePart"]{
     margin: 1rem auto;
     max-width: 35rem;
 }
-.tei-actor1 { padding-left: 1vw; }
-.tei-actor2 { min-width:max-content; padding-left: 2vw; }
-.tei-add1 { color: green; text-decoration: underline; }
-.tei-address1 { margin-top: 2em; margin-left: 2em; margin-right: 2em; margin-bottom: 2em; }
-.tei-addrLine1 { white-space: nowrap; }
-.tei-argument1 { margin-bottom: 0.5em; }
-.tei-bibl1 { min-width: 20rem; }
+.tei-lem1 { color: darkorange; }
 .tei-castList1 { font-size: 0.9rem; border-collapse: separate; border-spacing: 0 10px; }
 .tei-cit1 { padding-bottom: 2rem; padding-top: 1rem; font-size: smaller; max-width: fit-content; margin-left: 1.5rem; }
-.tei-code1 { font-family:monospace }
 .tei-corr2:before { content: '['; }
 .tei-corr2:after { content: ']'; }
 .tei-del1 { text-decoration: line-through; }
 .tei-div2 { margin-left:15vw; }
 .tei-div3 { border: 1px solid black; padding: 5px; min-height: 60vh; }
-.tei-docDate1 { text-align: center; }
-.tei-docImprint1 { font-size: 1.2rem; text-align: center; margin-bottom: 1rem; margin-top:2rem; }
 .tei-docTitle1 { font-size: larger; padding-top: 5rem; padding-bottom: 2rem; }
-.tei-email1 { font-family:monospace }
+.tei-edition1:before { content: 'Edition: '; }
 .tei-epigraph1 { max-width: 20rem; padding-left: 5rem; padding-top: 5rem; font-size: smaller; text-align:left }
-.tei-figDesc1:before { content: '[..'; }
-.tei-figDesc1:after { content: '..]'; }
-.tei-figDesc1 { color: grey;font-style:italic; }
 .tei-floatingText1 { margin-left: 1rem; max-width: 22rem; margin-top: 2rem; margin-bottom: 2rem; }
 .tei-floatingText2 { margin-top: 2rem; margin-bottom: 2rem; }
-.tei-foreign1 { font-style:italic; }
 .tei-front1 { border: 2px solid black; }
-.tei-gap1 { color: grey; }
-.tei-gap2:before { content: '[..'; }
-.tei-gap2:after { content: '..]'; }
-.tei-gap2 { color: grey; }
-.tei-gap3:before { content: '[...]'; }
+.tei-gap3:before { content: "[.. ..]"; }
+.tei-gap4:before { content: '[...]'; }
 .tei-head1 { font-weight: bold; font-size: 2rem; }
 .tei-head2 { font-weight: bold; font-size: 1.3rem; }
 .tei-head3 { font-style:italic; margin-top: 2rem; margin-bottom: 2rem; margin-left: 2rem; font-size: 0.8rem; }
@@ -292,9 +276,9 @@ section + h1[class^="tei-titlePart"]{
 .tei-hi3 { font-size:1.8rem; }
 .tei-hi4 { font-style: italic; }
 .tei-hi5 { font-style: italic; }
-.tei-label1 { margin-top: 0rem; }
 .tei-lg1 { min-width: fit-content; margin-top: 1rem; margin-bottom: 1rem; max-width: 40rem; }
 .tei-lg2 { margin-top: 1rem; margin-bottom: 1rem; }
+.tei-bibl1 { min-width: 20rem; }
 .tei-p2 { margin-top:auto; margin-bottom:auto; font-size:0.9rem; text-align: justify; text-indent: 1rem; }
 .tei-p3 { font-size:0.9rem; text-align: justify; }
 .tei-p4 { text-align: justify; margin-top:auto; margin-bottom:auto; }
@@ -304,21 +288,13 @@ section + h1[class^="tei-titlePart"]{
 .tei-p8 { margin-top: auto; margin-bottom: auto; margin-left: 4rem; }
 .tei-p9 { margin-top:auto; margin-bottom:auto; }
 .tei-postscript1 { margin-top: 1rem; }
-.tei-q1 { margin-left: 10px; margin-right: 10px; }
-.tei-q2:before { content: '‘'; }
-.tei-q2:after { content: '’'; }
-.tei-q3 { margin-left: 10px; margin-right: 10px; }
 .tei-quote1 { min-width: 20rem; }
 .tei-quote2 { padding-left: 0rem; }
-.tei-row1 { font-weight: bold; }
 .tei-seg5 { font-style: normal; font-size: 0.8rem; }
 .tei-seg7 { font-style: normal; font-size: 0.8rem; }
 .tei-seg8 { color: lightslategray; }
 .tei-seg9 { color: lightslategray; }
 .tei-seg10 { color: lightslategray; }
-.tei-set1 { margin-left: 1rem; font-size: 0.9rem; }
-.tei-sic2:before { content: '{'; }
-.tei-sic2:after { content: '}'; }
 .tei-sp2 { margin-top: 1rem; margin-bottom: 2rem; max-width: fit-content; }
 .tei-speaker1 { max-width: 7rem; }
 .tei-speaker2 { margin-right: 1rem; display: inline-block; margin-bottom: 0.1rem; }
@@ -326,15 +302,6 @@ section + h1[class^="tei-titlePart"]{
 .tei-stage2 { font-size: 0.9rem }
 .tei-stage3 { font-style: italic; font-size: 0.9rem; }
 .tei-stage4 { font-style: italic; font-size: 0.9rem; }
-.tei-supplied2:before { content:"<"; }
-.tei-supplied2:after { content:">"; }
-.tei-supplied3:before { content:"["; }
-.tei-supplied3:after { content:"]"; }
-.tei-supplied4:before { content:"("; }
-.tei-supplied4:after { content:")"; }
-.tei-supplied5:before { content:"{"; }
-.tei-supplied5:after { content:"}"; }
-.tei-table1 { font-size: smaller; background-color: #F0F0F0; }
 .tei-title1 { font-size: 30px; text-align: center; }
 .tei-title2 { font-size: 1.3rem; text-align: center; }
 .tei-title4 { font-style: italic; }
@@ -344,11 +311,14 @@ section + h1[class^="tei-titlePart"]{
 .tei-titlePage1 { text-align: center; font-family: var(--mt--font--title), sans-serif, "times", "courier", "arial"; border-bottom: 1px solid grey; min-height:60vh; padding-left: 1rem; padding-right: 1rem; margin-bottom: 1rem; }
 .tei-titlePart1 { font-size: 1.4rem; font-weight: bold; text-align: center; }
 .tei-titlePart2 { font-size: 2rem; font-weight: bold; text-align: center; }
-.tei-trailer1 { color: green; }
-.tei-unclear1:after { content: ' [?] '; }
-.tei-edition1:before { content: 'Edition: '; }
+.tei-person13 { display: flex; gap: var(--s-1); flex-wrap: wrap; }
+.tei-docDate1 { text-align: center; }
+.tei-docImprint1 { font-size: 1.2rem; text-align: center; margin-bottom: 1rem; margin-top:2rem; }
+.tei-label1 { margin-top: 0rem; }
+.tei-set1 { margin-left: 1rem; font-size: 0.9rem; }
+.tei-actor1 { padding-left: 1vw; }
+.tei-actor2 { min-width:max-content; padding-left: 2vw; }
 .tei-performance1 { padding-top: 10vw; }
-.tei-lem1 { color: darkorange; }
 
 /* Site styles. The rules generated from the ODD come before these. */
 
@@ -412,9 +382,21 @@ main .panel { background: var(--pale); }
 .card .facts, .card .others { color: var(--muted); font-size: .9rem; }
 .card .others a { position: relative; display: inline-block; padding: .25rem 0; }
 
+.also { color: var(--muted); font: .95rem var(--sans); }
+
+/* List of works */
+.jump { display: flex; flex-wrap: wrap; gap: .5rem; }
+.jump a { padding: .35rem .9rem; border: 1px solid var(--line); text-decoration: none; }
+.jump a:hover { border-color: var(--green); }
+main > section > h2[id] { margin-top: 3rem; }
+.list { columns: 24rem 2; column-gap: 4rem; margin: 0; padding: 0; list-style: none; }
+.list li { padding: .4rem 0; break-inside: avoid; border-bottom: 1px solid var(--line); line-height: 1.45; }
+.list small { display: block; color: var(--muted); }
+
 /* Editorial pages */
-.page > p, .page > h2, .page > figure { max-width: 44rem; margin-left: auto; margin-right: auto; }
+.page > p, .page > h2, .page > figure, .page > blockquote { max-width: 44rem; margin-left: auto; margin-right: auto; }
 .page > h2 { margin-top: 2.5rem; font-size: 1.6rem; font-weight: 500; }
+.page { overflow-wrap: anywhere; }
 .page > section { margin-bottom: 2rem; }
 .page .panel { padding: 2rem; }
 .page .panel > p:not(.kicker) { max-width: 48rem; }
@@ -440,6 +422,16 @@ cite { font: .95rem var(--sans); }
 .text .tei-front1 { padding: 1.5rem; border: 1px solid var(--line); margin-bottom: 3rem; }
 .text .tei-div2 { margin-left: clamp(0rem, 8vw, 6rem); }
 .text .tei-performance1 { padding-top: 3rem; }
+.text .tei-address { margin: 2em; }
+.text .tei-table { font-size: smaller; background: #f0f0f0; }
+.contents h1 { margin: 1rem 0 .5rem; font-size: clamp(1.8rem, 5vw, 2.6rem); font-weight: 500; }
+.contents h2 { margin-top: 2rem; font-weight: 500; }
+.contents ol { padding: 0; list-style: none; }
+.contents ol ol { margin: .25rem 0 1.5rem; padding-left: 1.25rem; }
+.contents li a { display: inline-block; padding: .2rem 0; }
+.facts { color: var(--muted); }
+.steps { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1.5rem; font-size: .9rem; }
+.steps a { padding: .5rem 0; }
 .about { font-size: .9rem; }
 .about > * { padding-top: 1rem; }
 .about details { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding-bottom: 1rem; }
@@ -456,6 +448,9 @@ cite { font: .95rem var(--sans); }
 @media (max-width: 900px) {
   .work, .cover, .with-image { grid-template-columns: minmax(0, 1fr); }
   .about { margin-top: 3rem; border-top: 1px solid var(--line); }
+  .text table { display: block; overflow-x: auto; }
+  .text .tei-lg, .text .tei-bibl1 { min-width: 0; margin-left: 0; }
+  .text .tei-epigraph1 { padding-left: 1rem; }
   .images { max-width: 26rem; }
   .images img + img { left: auto; right: 0; }
   /* Comments open at the bottom of the screen, so they are never cut off */
@@ -463,6 +458,6 @@ cite { font: .95rem var(--sans); }
   .text .alternate .altcontent { position: fixed; inset: auto 1rem 1rem; width: auto; max-width: none; }
 }
 @media print {
-  .notice, .site-header nav, .versions, .about details, .site-footer { display: none; }
+  .notice, .site-header nav, .versions, .steps, .about details, .site-footer { display: none; }
   .work { display: block; }
 }
