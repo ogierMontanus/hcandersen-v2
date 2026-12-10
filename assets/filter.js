@@ -6,7 +6,7 @@
   var lists = Array.from(document.querySelectorAll(".list")).map(function (list) {
     return { list: list, heading: list.previousElementSibling, items: Array.from(list.children).map(function (li, i) {
       var first = li.querySelector("q");
-      return { li: li, first: first, order: i, themes: li.dataset.themes.split(" "), year: +li.dataset.year || 9999,
+      return { li: li, first: first, order: i, themes: li.dataset.themes.split(" "), year: parseInt(li.dataset.year, 10) || 9999,
         popularity: +li.dataset.popularity, names: plain(li.querySelector("a").textContent + " " +
           (li.querySelector(".also") || { textContent: "" }).textContent + " " + (li.dataset.also || "")),
         opening: plain(first ? first.textContent : "") };

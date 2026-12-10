@@ -66,7 +66,7 @@ def check_links(pages):
                 errors.append(f"{name}: loads {src} from another site")
 
 
-def check_texts(works, short, pages):
+def check_texts(works, short, redirects, pages):
     """Every word of the TEI text must be on its page or chapter pages, and no others."""
     folders = {p.name: p for p in (SITE / "vaerker").iterdir() if p.is_dir()}
     for name, slug in short.items():  # the file name must lead to the short address
@@ -75,6 +75,8 @@ def check_texts(works, short, pages):
             errors.append(f"{name}: does not forward to {slug}")
         if slug in folders:
             folders[name] = folders.pop(slug)
+    for name in {p.split("/")[1] for p in redirects if p.startswith("vaerker/")}:
+        folders.pop(name, None)
     if missing := {f.stem for f in works} ^ set(folders):
         errors.append(f"not a complete build: {len(missing)} of {len(works)} texts are missing or unknown")
     for file in (f for f in works if f.stem in folders):
@@ -103,7 +105,7 @@ def check_forwarding(slug, tei, entry, folder, pages):
     """Links to a place in a long work must end at the chapter that has it."""
     script = entry.xpath("string(//script)")
     names, ids, runs = (json.loads(d) for d in re.search(
-        r"var pages = (.*), ids = (.*), paragraphs = (.*);", script).groups())
+        r"var pages = (.*), ids = (.*), paragraphs = (.*), old = .*;", script).groups())
     found = {n: set(pages[(folder / n / "index.html").resolve()].xpath("//article//@id")) for n in names}
     wanted = tei.xpath("//*[local-name()='text']//@xml:id", namespaces={"xml": "http://www.w3.org/XML/1998/namespace"})
     for anchor in set(wanted) & set().union(*found.values()):
@@ -112,6 +114,14 @@ def check_forwarding(slug, tei, entry, folder, pages):
             page = [p for start, p in runs if start <= int(m[1])][-1]
         if page is None or anchor not in found[names[page]]:
             errors.append(f"{slug}: #{anchor} is not forwarded to its chapter")
+
+
+def check_old_sections(pages):
+    """The old names of sections must lead to anchors that exist."""
+    for slug, names in json.loads((HERE / "old_sections.json").read_text(encoding="utf-8")).items():
+        found = {i for f in (SITE / "vaerker" / slug).resolve().rglob("index.html") for i in pages[f].xpath("//article//@id")}
+        if lost := set(names.values()) - found:
+            errors.append(f"{slug}: old_sections.json leads to missing anchors {sorted(lost)[:5]}")
 
 
 def check_epub(path, slug, source):
@@ -175,7 +185,8 @@ def main():
     pages = {f.resolve(): html.fromstring(f.read_bytes().decode("utf-8")) for f in files if f.suffix == ".html"}
     check_links(pages)
     config = tomllib.loads((HERE / "site.toml").read_text(encoding="utf-8"))
-    check_texts(sorted(Path(local["works"]).glob("*.xml")), config["short_addresses"], pages)
+    check_texts(sorted(Path(local["works"]).glob("*.xml")), config["short_addresses"], config["redirects"], pages)
+    check_old_sections(pages)
     for f in files:
         if f.suffix not in {".html", ".css", ".svg", ".webp", ".json", ".epub", ".pdf", ".js", ""}:
             errors.append(f"unexpected file {f.relative_to(SITE)}")

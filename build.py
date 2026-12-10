@@ -88,9 +88,11 @@ WORDS = {
 # Old links such as /vaerker/o-t/#div0055 go on to the chapter that has the anchor
 FORWARD = """<script>
 (function () {
-  var pages = %s, ids = %s, paragraphs = %s;
+  var pages = %s, ids = %s, paragraphs = %s, old = %s;
   function go() {
-    var id = decodeURIComponent(location.hash.slice(1)), n = /^p_(\\d+)$/.exec(id), page = ids[id];
+    var id = decodeURIComponent(location.hash.slice(1));
+    if (!(id in ids)) id = old[id] || id.split("#").pop();
+    var n = /^p_(\\d+)$/.exec(id), page = ids[id];
     if (n) paragraphs.forEach(function (run) { if (run[0] <= +n[1]) page = run[1]; });
     if (page !== undefined) location.replace(pages[page] + "/#" + encodeURIComponent(id));
   }
@@ -99,7 +101,26 @@ FORWARD = """<script>
 })();
 </script>"""
 
+# Sections of the old site had other names. Most end in the present one: #digte-1830/#moderen-med-barnet
+RENAMED = """<script>
+(function () {
+  var old = %s;
+  function go() {
+    var id = decodeURIComponent(location.hash.slice(1));
+    if (!id || document.getElementById(id)) return;
+    id = old[id] || id.split("#").pop();
+    if (document.getElementById(id)) location.replace("#" + encodeURIComponent(id));
+  }
+  addEventListener("hashchange", go);
+  go();
+})();
+</script>"""
+
 esc = html.escape
+
+
+def script_data(data):
+    return json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
 
 
 def language(text):
@@ -219,6 +240,9 @@ class Images:
 class Site:
     def __init__(self, config, texts, rendered, images):
         self.config, self.texts, self.images = config, texts, images
+        sections = json.loads((HERE / "old_sections.json").read_text(encoding="utf-8"))
+        self.old_sections = {slug: {old: new for old, new in names.items() if old.split("#")[-1] != new}
+                             for slug, names in sections.items()}
         self.pages = config["pages"]
         self.layout = {lang: Template((HERE / "templates" / name).read_text(encoding="utf-8"))
                        for lang, name in (("da", "page.html"), ("en", "page.en.html"))}
@@ -251,10 +275,11 @@ class Site:
     def redirect(self, path, target):
         """A page that only sends the reader on to another address on the site, and to the same place in it."""
         url = "../" * len(path.split("/")) + target
+        place = "" if "#" in target else " + location.hash"
         (SITE / path).mkdir(parents=True, exist_ok=True)
         (SITE / path / "index.html").write_text(
             f'<!DOCTYPE html>\n<meta charset="utf-8">\n<title>hcandersen.dk</title>\n<meta name="robots" content="noindex">\n'
-            f'<script>location.replace("{url}" + location.hash)</script>\n'
+            f'<script>location.replace("{url}"{place})</script>\n'
             f'<noscript><meta http-equiv="refresh" content="0; url={url}"></noscript>\n<a href="{url}">hcandersen.dk/{target}</a>\n',
             encoding="utf-8", newline="\n")
 
@@ -335,7 +360,8 @@ class Site:
 
         if len(pages) == 1:
             body = self.finish(pages[0][3], text, words)
-            self.write(path, title, description, frame(f'<article class="text">\n{body}\n</article>'), lang)
+            script = "\n" + RENAMED % script_data(self.old_sections[slug]) if slug in self.old_sections else ""
+            self.write(path, title, description, frame(f'<article class="text">\n{body}\n</article>') + script, lang)
             return
 
         names, rows, open_part = self.chapters[slug], [], ""
@@ -350,7 +376,7 @@ class Site:
             if not runs or runs[-1][1] != page:
                 runs.append([number, page])
         ids = {a: p for a, p in self.anchors[slug].items() if not re.match(r"p_\d+$|fn|opm", a)}
-        data = (json.dumps(d, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c") for d in (names, ids, runs))
+        data = map(script_data, (names, ids, runs, self.old_sections.get(slug, {})))
         contents = "\n".join(r for r in rows if r)
         self.write(path, title, description, frame(f"""<div class="contents">
 <h1>{esc(text["title"])}</h1>

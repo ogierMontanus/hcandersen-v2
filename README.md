@@ -18,7 +18,7 @@ The texts are TEI files. [opm](https://pypi.org/project/open-processing-model/) 
 | `/vaerker/?genre=tale&theme=tro&searchValue=klokke&sort=-popularity` | A filtered list. The parameters are those of the old site, so old links still work |
 | `/works.json` | The same information as data: titles, years, genres, themes, versions and sections |
 
-Links to a place in a long work, such as `/vaerker/o-t/#div0055`, go on to the right chapter. This needs a few lines of JavaScript on the contents page. The only other script is the filter (`assets/filter.js`, without libraries); without it the whole list is shown.
+Links to a place in a long work, such as `/vaerker/o-t/#div0055`, go on to the right chapter. Links with the old site's names for sections, such as `/vaerker/digte-1830/#digte-1830/#moderen-med-barnet`, go to the section's present `xml:id`. This needs a few lines of JavaScript on the page. The only other script is the filter (`assets/filter.js`, without libraries); without it the whole list is shown.
 
 Themes come from the keywords in the TEI headers. `THEMES` in `build.py` gives their names in Danish and English. A text without keywords gets those of its other versions.
 
@@ -32,6 +32,7 @@ The TEI files, the ODDs and the original images are not in this repository.
 |---|---|
 | `site.toml` | The editorial pages, alternative titles, short addresses and old addresses |
 | `content/` | Text of the editorial pages |
+| `old_sections.json` | Old names of sections and the `xml:id` each has now |
 | `templates/` | Header, menu and footer, in Danish and English, and the look of the PDF files (`text.typ.tpl`) |
 | `assets/` | Stylesheet, logo and filter |
 | `opm.toml` | Settings for opm |
@@ -54,6 +55,8 @@ You need Python 3.12 or later, [ImageMagick](https://imagemagick.org/) and acces
 5. `python -m http.server -d _site` and open <http://localhost:8000>
 
 `check.py` stops with an error if a link or image is broken, if a page, e-book or PDF file has lost words compared with its TEI file, if texts are missing, or if private material has ended up in `_site/`.
+
+**Keep the `xml:id`s of sections in the TEI files as they are.** Links from other sites depend on them, and `check.py` reports an error if one that `old_sections.json` uses is gone.
 
 To add a text, put its TEI file in the folder named in `local.toml` and build again. If its name is longer than 60 characters, the build asks for a short address.
 
