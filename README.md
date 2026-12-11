@@ -85,6 +85,6 @@ On the day:
 
 1. Set `test = false`, then run `python build.py` and `python publish.py`.
 2. Under Settings → Pages, check that the custom domain is `hcandersen.dk`.
-3. Change the DNS: for `hcandersen.dk` the A records 185.199.108.153, 185.199.109.153, 185.199.110.153 and 185.199.111.153, and no other A or AAAA records; for `www` a CNAME record to `ogiermontanus.github.io`. Compare with [GitHub's instructions](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site) first, since the addresses can change.
+3. Change the DNS: for `hcandersen.dk` the A records 185.199.108.153, 185.199.109.153, 185.199.110.153 and 185.199.111.153, the AAAA records 2606:50c0:8000::153, 2606:50c0:8001::153, 2606:50c0:8002::153 and 2606:50c0:8003::153, and no other A or AAAA records; for `www` a CNAME record to `ogiermontanus.github.io`. Compare with [GitHub's instructions](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site) first, since the addresses can change.
 4. When GitHub has made the certificate (up to 24 hours), turn on "Enforce HTTPS".
 5. Open some old addresses and submit `https://hcandersen.dk/sitemap.xml` in Google Search Console.
