@@ -122,6 +122,7 @@ def read_header(path):
         "image": text("//t:xenoData/t:idno[@type='image']"),
         "about": text("//t:xenoData/t:bibl"),  # both hold ready-made HTML
         "cite": text("//t:xenoData/t:cite"),
+        "version": text("//t:publicationStmt/t:idno[starts-with(@type, 'version')]"),
         "licence": (" ".join((licence.text or "").split()),
                     licence.get("target") or "https://creativecommons.org/licenses/by-nc-sa/4.0/"),
         "versions": {n.get("type"): n.get("target") for n in tree.xpath(

@@ -1,11 +1,14 @@
 """Turn opm's Typst output into a PDF file with a title page."""
 
+import html
 import json
 import re
 
 import typst
 from lxml import etree
 from lxml.html import fragment_fromstring
+
+from colophon import LOGO, LOGOS, colophon, logo
 
 TEI = "{http://www.tei-c.org/ns/1.0}"
 
@@ -124,6 +127,12 @@ def from_html(fragment):
     return walk(fragment_fromstring(fragment, create_parent="div")) if fragment else ""
 
 
+def with_label(label, cite):
+    """The citation, with its label at the start of the first paragraph."""
+    return re.sub(r"^\s*<p>", lambda m: f"<p>{html.escape(label)} ", cite, count=1) if cite.lstrip().startswith("<p>") \
+        else f"{html.escape(label)} {cite}"
+
+
 def mark(element, number):
     """Mark the first words of a chapter, so that the contents list can find its page."""
     first = next(e for e in element.iter("{*}*") if (e.text or "").strip())
@@ -134,27 +143,55 @@ def make_pdf(source, text, address, words, chapters):
     """chapters: a list of (part, title) for works that need a contents list."""
     # opm marks italics twice, and Typst stops at a mark that spans paragraphs
     source = re.sub(r"(?<!\\)_\]", "]", source.replace("[_", "["))
-    name, url = text["licence"]
     lang = "en" if text["kind"] == "britishEnglish" else "da"
     source = re.sub(f"{MARK}(\\d+){MARK}", r"#metadata(none)<chapter-\1>", source)
     rows = "".join(f"({string(part)}, {string(name)}), " for part, name in chapters)
     contents = f"#contents([{words['contents']}], ({rows}))" if chapters else ""
+    c = colophon(text, address)
+
+    def svg(name, width):
+        return f"image(bytes({string(logo(name))}), width: {width})"
+
     title = f"""#set document(title: {string(text["title"])}, author: "H.C. Andersen")
 #set text(lang: "{lang}")
 #page(numbering: none)[
-#set par(justify: false, spacing: 1em)
-#v(3cm)
+#set par(justify: false, spacing: 0.9em)
+#v(1.5cm)
+#align(center)[
 #text(size: 22pt)[{literal(text["title"])}]
 
+#v(0.3em)
+{literal(c["by"])}
+#v(0.3em)
+
 #text(size: 13pt)[H.C. Andersen]
+]
+#v(1.2cm)
+{from_html(c["about"])}
+{literal(c["spelling"]) if c["spelling"] else ""}
 #v(1fr)
+#align(center, {svg(LOGO[0], "40mm")})
+#v(1cm)
+#pagebreak()
+#v(1fr)
+#[
 #set text(size: 8.5pt)
-{from_html(text["about"])}
-{from_html(text["cite"])}
+{literal(c["source"])} #link({string(c["address"])})[{literal(c["address"])}]
 
-{words["licence"]}: #link({string(url)})[{literal(name)}]
+{from_html(with_label(c["cite_label"], c["cite"]))}
 
-#link({string(address)})[{literal(address)}]
+{literal(c["licence"])}
+
+{literal(c["version"])}
+
+{literal(c["terms"])} #link({string(c["terms_url"])})[{literal(c["terms_url"])}]
+]
+#v(0.6cm)
+{literal(c["site"])}
+#v(0.5cm)
+#align(center, {svg(LOGOS[0][0], "28mm")})
+#v(0.3cm)
+#grid(columns: (1fr, 1fr), align: (center + horizon, center + horizon), {svg(LOGOS[1][0], "30mm")}, {svg(LOGOS[2][0], "34mm")})
 ]
 #counter(page).update(1)
 {contents}

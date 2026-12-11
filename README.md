@@ -36,10 +36,11 @@ The TEI files, the ODDs and the original images are not in this repository.
 | `old_sections.json` | Old names of sections and the `xml:id` each has now |
 | `comments.json` | Word comments that the TEI files refer to but do not contain |
 | `templates/` | Header, menu and footer, in Danish and English, and the look of the PDF files (`text.typ.tpl`) |
-| `assets/` | Stylesheet, logo and filter |
+| `assets/` | Stylesheet, logo, filter, the logos of the colophon and eight paper cuts by Andersen. In the lists, tales show their own picture and other works a paper cut, chosen by the file name, as on the old site |
 | `opm.toml` | Settings for opm |
 | `build.py` | Builds the site into `_site/` |
 | `texts.py` | Reads the TEI files, divides long works and runs opm |
+| `colophon.py` | Title page and colophon of e-books and PDF files, after the specification of March 2024 |
 | `ebook.py` | Packs the e-books |
 | `pdf.py` | Makes the PDF files with [Typst](https://typst.app/) |
 | `xpath_comments.py` | Fast lookup of word comments for the ODD |

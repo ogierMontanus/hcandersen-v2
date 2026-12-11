@@ -38,6 +38,8 @@ OLD_BASE, NEW_BASE = 'source="teipublisher.odd"', 'source="works.odd"'
 SLOW_LOOKUP = "$get(.)/ancestor::TEI//table[@rend='textcomments']//row[@xml:id=$n]"
 CORRECTED = "following-sibling::rdg ||"
 NOTE_CELL = "/cell[@type='data-definition']\"/>"
+# Paper cuts by Andersen, shown beside works that have no picture of their own (from the old site)
+PAPERCUTS = sorted(p.name for p in (HERE / "assets/papercuts").glob("*.svg"))
 LONG = 24_000  # works with more words than this get one page per chapter
 
 VERSIONS = {
@@ -211,14 +213,15 @@ class Images:
             elif (s / name).is_file():
                 return (s / name).read_bytes()
 
-    def tag(self, name, root, alt="", lazy=True, small=False):
+    def tag(self, name, root, alt="", lazy=True, small=False, thumb=False):
         """Return an <img> for the image, or None if no source has it."""
+        small = "thumb" if thumb else small
         if (name, small) not in self.done:
             data = self.read(name)
             if data is None:
                 self.missing.add(name)
                 return None
-            size = "480x480>" if small else "1120x1400>"
+            size = {"thumb": "160x160^", True: "480x480>", False: "1120x1400>"}[small]
             # Converted images are kept between builds
             kept = WORK / "images" / f"{hashlib.sha1(data + size.encode()).hexdigest()}.webp"
             if not kept.exists():
@@ -226,7 +229,7 @@ class Images:
                 subprocess.run(["magick", "-", "-auto-orient", "-resize", size, "-strip", "-quality", "72", str(part)],
                                input=data, capture_output=True, check=True)
                 part.replace(kept)
-            out = f"billeder/{Path(name).stem}{'-lille' if small else ''}.webp"
+            out = f"billeder/{Path(name).stem}{({'thumb': '-mini', True: '-lille', False: ''})[small]}.webp"
             shutil.copyfile(kept, SITE / out)
             size = subprocess.run(["magick", "identify", "-format", "%w %h", str(kept)],
                                   capture_output=True, check=True).stdout.split()
@@ -441,6 +444,14 @@ class Site:
 <p class="others">{self.others(t, lang)}</p></li>""")
         return '<ul class="cards">\n' + "\n".join(out) + "\n</ul>"
 
+    def thumbnail(self, text, original):
+        """The tale's own picture, as on the old site; other works get one of Andersen's paper cuts."""
+        name = original["image"] if text["genre"] == "tale" else ""
+        if name and (img := self.images.tag(name, "{root}", thumb=True)):
+            return img
+        cut = PAPERCUTS[int(hashlib.sha1(original["slug"].encode()).hexdigest(), 16) % len(PAPERCUTS)]
+        return f'<img class="papercut" src="{{root}}assets/papercuts/{cut}" alt="" loading="lazy">'
+
     def rows(self, items, lang="da"):
         out = []
 
@@ -456,8 +467,9 @@ class Site:
             data = {"title": rank[t["slug"]], "year": t["year"] or original["year"], "also": other["title"] if other is not t else ""}
             data = "".join(f' data-{k}="{esc(str(v))}"' for k, v in data.items() if v != "")
             first = f'<q hidden>{esc(t["incipit"])}</q>' if t["incipit"] else ""
-            out.append(f'<li data-themes="{" ".join(t["themes"])}"{data}><a href="{{root}}vaerker/{t["slug"]}/">{esc(t["title"])}</a>'
-                       f'{self.also(t)} <small>{" · ".join(f for f in (facts, others) if f)}</small>{first}</li>')
+            out.append(f'<li data-themes="{" ".join(t["themes"])}"{data}>{self.thumbnail(t, original)}<div>'
+                       f'<a href="{{root}}vaerker/{t["slug"]}/">{esc(t["title"])}</a>'
+                       f'{self.also(t)} <small>{" · ".join(f for f in (facts, others) if f)}</small>{first}</div></li>')
         return f'<ul class="list" data-genre="{items[0]["genre"] if items else ""}">\n' + "\n".join(out) + "\n</ul>"
 
     def filter(self, items, lang="da"):
@@ -543,6 +555,8 @@ def main():
     add_other_titles(texts, config["also_known_as"])
     add_themes(texts)
     texts = shorten(texts, config["short_addresses"])
+    for t in texts.values():  # for the colophon of e-books and PDF files
+        t["other_versions"] = [k for k, s in t["versions"].items() if s in texts and s != t["slug"]]
     if chosen := set(sys.argv[1:]):
         if unknown := chosen - {p.stem for p in files}:
             sys.exit(f"No such text: {', '.join(unknown)}")
@@ -567,6 +581,7 @@ def main():
     (SITE / "assets/site.css").write_text(site_css + "\n" + own_css, encoding="utf-8", newline="\n")
     for name in ("logo.svg", "filter.js"):
         shutil.copy(HERE / "assets" / name, SITE / "assets")
+    shutil.copytree(HERE / "assets/papercuts", SITE / "assets/papercuts", dirs_exist_ok=True)
     (SITE / "works.json").write_text(works_json(texts), encoding="utf-8")
 
     images = Images(local["images"])

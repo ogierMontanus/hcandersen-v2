@@ -3,15 +3,27 @@
 import html
 import time
 import zipfile
+from pathlib import Path
 
 from lxml import etree
 from lxml.html import fragment_fromstring
+
+from colophon import LOGO, LOGOS, colophon, logo
+from pdf import with_label
 
 CONTAINER = """<?xml version="1.0" encoding="utf-8"?>
 <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
 <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
 </container>"""
 esc = html.escape
+COLOPHON_CSS = """
+.colophon h1, .colophon .by, .colophon .author, .colophon .logo, .colophon .logos { text-align: center; }
+.colophon h1 { margin-top: 2em; font-size: 1.8em; font-weight: normal; }
+.colophon .author { margin-bottom: 2em; font-size: 1.2em; }
+.colophon .logo img { width: 10em; max-width: 60%; margin-top: 1.5em; }
+.colophon .small { font-size: 0.8em; }
+.colophon .logos img { height: 2.5em; margin: 1em; }
+"""
 
 
 def xhtml(fragment):
@@ -23,6 +35,7 @@ def write_epub(path, text, pages, css, address, words):
     """pages: a list of (part, title, xhtml). words: the labels in the text's language."""
     title, lang = esc(text["title"]), "en" if text["kind"] == "britishEnglish" else "da"
     name, url = text["licence"]
+    c = colophon(text, address)
 
     def page(heading, body):
         return f"""<?xml version="1.0" encoding="utf-8"?>
@@ -44,6 +57,8 @@ def write_epub(path, text, pages, css, address, words):
 
     modified = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(text["modified"]))
     items = "".join(f'<item id="{n}" href="{n}.xhtml" media-type="application/xhtml+xml"/>\n' for n in ["title", *names])
+    images = "".join(f'<item id="logo-{i}" href="images/{Path(n).name}" media-type="image/svg+xml"/>\n'
+                     for i, (n, _) in enumerate([LOGO, *LOGOS]))
     spine = "".join(f'<itemref idref="{n}"/>' for n in ["title", *names])
     files = {
         "META-INF/container.xml": CONTAINER,
@@ -60,19 +75,32 @@ def write_epub(path, text, pages, css, address, words):
 <manifest>
 <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
 <item id="css" href="stylesheet.css" media-type="text/css"/>
-{items}</manifest>
+{items}{images}</manifest>
 <spine>{spine}</spine>
 </package>""",
         "OEBPS/nav.xhtml": page(words["contents"], f'<nav epub:type="toc"><h1>{words["contents"]}</h1>\n<ol>\n'
                                 + "\n".join(n for n in nav if n) + "\n</ol></nav>"),
-        "OEBPS/title.xhtml": page(text["title"], f"""<h1>{title}</h1>
-<p>H.C. Andersen</p>
-{xhtml(text["about"])}
-{xhtml(text["cite"])}
-<p>{words["licence"]}: <a href="{esc(url)}">{esc(name)}</a></p>
-<p><a href="{esc(address)}">{esc(address)}</a></p>"""),
-        "OEBPS/stylesheet.css": css,
+        "OEBPS/title.xhtml": page(text["title"], f"""<section class="colophon">
+<h1>{title}</h1>
+<p class="by">{esc(c["by"])}</p>
+<p class="author">H.C. Andersen</p>
+{xhtml(c["about"])}
+{f'<p>{esc(c["spelling"])}</p>' if c["spelling"] else ""}
+<p class="logo"><img src="images/{LOGO[0]}" alt="{LOGO[1]}"/></p>
+<div class="small">
+<p>{esc(c["source"])} <a href="{esc(c["address"])}">{esc(c["address"])}</a></p>
+{xhtml(with_label(c["cite_label"], c["cite"]))}
+<p>{esc(c["licence"])}</p>
+<p>{esc(c["version"])}</p>
+<p>{esc(c["terms"])} <a href="{esc(c["terms_url"])}">{esc(c["terms_url"])}</a></p>
+</div>
+<p>{esc(c["site"])}</p>
+<p class="logos">{"".join(f'<img src="images/{Path(n).name}" alt="{a}"/>' for n, a in LOGOS)}</p>
+</section>"""),
+        "OEBPS/stylesheet.css": css + COLOPHON_CSS,
     }
+    for n, _ in [LOGO, *LOGOS]:
+        files[f"OEBPS/images/{Path(n).name}"] = logo(n)
     for name_, (_, heading, body) in zip(names, pages):
         files[f"OEBPS/{name_}.xhtml"] = page(heading or text["title"], body)
 
