@@ -644,8 +644,10 @@ def main():
     script = '\n<script src="{root}assets/filter.js"></script>'
     site.write("vaerker", "Værker – hcandersen.dk", "H.C. Andersens værker", section(
         "Oversigt over forfatterskabet", "Udforsk H.C. Andersens værker",
-        site.filter(danish) + jump + "\n".join(f'<h2 id="{g}">{GENRES[g][0]}</h2>\n{site.rows(ts)}' for g, ts in groups.items() if ts)
-        + script))
+        site.filter(danish) + jump + script)
+        # One band for each genre, alternating white and grey
+        + "\n" + "\n".join(f'<section>\n<h2 id="{g}">{GENRES[g][0]}</h2>\n{site.rows(ts)}\n</section>'
+                           for g, ts in groups.items() if ts))
     site.write("alle-vaerker", "Alle værker – hcandersen.dk", "Alle H.C. Andersens værker efter genre", section(
         "Alle værker", "Gå på opdagelse blandt alle H.C. Andersens værker", site.genres(danish)))
     site.write("artikler", "Artikler – hcandersen.dk", "Artikler om H.C. Andersens værker", section(

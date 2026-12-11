@@ -173,3 +173,9 @@ cite { font: .95rem var(--sans); }
 .list.grid li > img { border-radius: 0; }
 .card, .jump a, .list li, .versions, .about details, .about { border-color: var(--soft-line); }
 .text .alternate .altcontent { border-radius: .5rem; }
+
+/* Bands: sections alternate white and grey across the full width, as on the first version */
+main > section:nth-of-type(even), main > section.panel, main > section.grey { background: var(--pale); box-shadow: 0 0 0 100vmax var(--pale); clip-path: inset(0 -100vmax); }
+main > section.white:nth-of-type(n) { background: none; box-shadow: none; clip-path: none; }
+main > section > h2[id] { margin-top: .25rem; }
+main > section + section { margin-top: 0; }
