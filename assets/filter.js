@@ -69,10 +69,17 @@
           value.sort === "title" ? a.title - b.title : a.order - b.order;
       }).forEach(function (item) { part.list.append(item.li); });
       part.list.hidden = !count;
+      var band = part.list.closest("main > section");
+      if (band && band !== form.closest("section")) band.hidden = !count;
       part.list.classList.toggle("grid", value.view === "grid");
       if (part.heading.tagName === "H2") part.heading.hidden = !count;
       shown += count;
       all += part.items.length;
+    });
+    // Keep the bands alternating white and grey when some of them are hidden
+    Array.from(document.querySelectorAll("main > section")).filter(function (s) { return !s.hidden; }).forEach(function (s, i) {
+      s.classList.toggle("grey", i % 2 === 1);
+      s.classList.toggle("white", i % 2 === 0);
     });
     status.textContent = (shown ? status.dataset.some : status.dataset.none).replace("%1", shown).replace("%2", all);
     form.querySelector("[type=reset]").hidden = shown === all && !words.length;
