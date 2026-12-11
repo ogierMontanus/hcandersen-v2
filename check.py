@@ -48,8 +48,9 @@ def check_links(pages, root):
     ids = {path: set(tree.xpath("//@id")) for path, tree in pages.items()}
     for path, tree in pages.items():
         name = path.relative_to(SITE.resolve()).as_posix().removesuffix("/index.html")
-        for attr in ("href", "src"):
-            for url in set(tree.xpath(f"//@{attr}")):
+        sharp = {u.split()[0] for v in tree.xpath("//@srcset") for u in v.split(",") if u.strip()}
+        for attr in ("href", "src", "srcset"):
+            for url in sharp if attr == "srcset" else set(tree.xpath(f"//@{attr}")):
                 if re.match(r"(https?:|mailto:)", url):
                     continue
                 url, anchor = urldefrag(url)

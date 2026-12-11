@@ -79,6 +79,7 @@ WORDS = {
            "search": "Søg i titler og eventyrenes første linjer", "genre": "Genre", "all_genres": "Alle genrer",
            "theme": "Tema (kun eventyr)", "all_themes": "Alle temaer", "sort": "Sortér efter", "by_title": "Titel",
            "by_year": "År", "by_popularity": "Popularitet", "reset": "Nulstil",
+           "view": "Visning", "grid": "Kort", "list": "Liste",
            "some": "Viser %1 af %2 værker", "none": "Ingen værker passer til dit valg"},
     "en": {"minutes": "min. read", "contents": "Contents", "cite": "Cite this work", "licence": "Licence of the text",
            "epub": "Download as e-book (EPUB)", "pdf": "Download as PDF", "versions": "Choose language", "previous": "Previous", "next": "Next",
@@ -86,6 +87,7 @@ WORDS = {
            "search": "Search in titles and first lines", "genre": "Genre", "all_genres": "All genres",
            "theme": "Theme", "all_themes": "All themes", "sort": "Sort by", "by_title": "Title",
            "by_year": "Year", "by_popularity": "Popularity", "reset": "Reset",
+           "view": "View", "grid": "Cards", "list": "List",
            "some": "Showing %1 of %2 tales", "none": "No tales match your choice"},
 }
 # Old links such as /vaerker/o-t/#div0055 go on to the chapter that has the anchor
@@ -213,6 +215,23 @@ class Images:
             elif (s / name).is_file():
                 return (s / name).read_bytes()
 
+    # Each size is made twice: for ordinary screens and for sharp ones (srcset 2x). Never enlarged.
+    SIZES = {"thumb": (("-mini", "400x300^>"), ("-mini-2x", "800x600^>")),
+             True: (("-lille", "480x480>"), ("-lille-2x", "960x960>")),
+             False: (("", "1120x1400>"), ("-2x", "2240x2800>"))}
+
+    def convert(self, data, size):
+        """The image in one size, as WebP: (file in .build, width, height). Kept between builds."""
+        kept = WORK / "images" / f"{hashlib.sha1(data + size.encode()).hexdigest()}.webp"
+        if not kept.exists():
+            part = kept.with_suffix(".part.webp")
+            subprocess.run(["magick", "-", "-auto-orient", "-resize", size, "-strip", "-quality", "80", str(part)],
+                           input=data, capture_output=True, check=True)
+            part.replace(kept)
+        w, h = subprocess.run(["magick", "identify", "-format", "%w %h", str(kept)],
+                              capture_output=True, check=True).stdout.split()
+        return kept, int(w), int(h)
+
     def tag(self, name, root, alt="", lazy=True, small=False, thumb=False):
         """Return an <img> for the image, or None if no source has it."""
         small = "thumb" if thumb else small
@@ -221,22 +240,19 @@ class Images:
             if data is None:
                 self.missing.add(name)
                 return None
-            size = {"thumb": "160x160^", True: "480x480>", False: "1120x1400>"}[small]
-            # Converted images are kept between builds
-            kept = WORK / "images" / f"{hashlib.sha1(data + size.encode()).hexdigest()}.webp"
-            if not kept.exists():
-                part = kept.with_suffix(".part.webp")
-                subprocess.run(["magick", "-", "-auto-orient", "-resize", size, "-strip", "-quality", "72", str(part)],
-                               input=data, capture_output=True, check=True)
-                part.replace(kept)
-            out = f"billeder/{Path(name).stem}{({'thumb': '-mini', True: '-lille', False: ''})[small]}.webp"
-            shutil.copyfile(kept, SITE / out)
-            size = subprocess.run(["magick", "identify", "-format", "%w %h", str(kept)],
-                                  capture_output=True, check=True).stdout.split()
-            self.done[name, small] = out, int(size[0]), int(size[1])
-        out, w, h = self.done[name, small]
+            made = []
+            for suffix, size in self.SIZES[small]:
+                kept, w, h = self.convert(data, size)
+                if made and (w, h) == made[0][1:]:
+                    break  # the original is too small for a sharper copy
+                out = f"billeder/{Path(name).stem}{suffix}.webp"
+                shutil.copyfile(kept, SITE / out)
+                made.append((out, w, h))
+            self.done[name, small] = made
+        (out, w, h), *sharp = self.done[name, small]
+        srcset = f' srcset="{root}{out} 1x, {root}{sharp[0][0]} 2x"' if sharp else ""
         loading = ' loading="lazy"' if lazy else ""
-        return f'<img src="{root}{out}" alt="{esc(alt)}" width="{w}" height="{h}"{loading}>'
+        return f'<img src="{root}{out}"{srcset} alt="{esc(alt)}" width="{w}" height="{h}"{loading}>'
 
 
 # --- The site ---------------------------------------------------------------
@@ -462,11 +478,12 @@ class Site:
         for t in sorted(items, key=lambda t: (-popularity(t), rank[t["slug"]])):
             facts, others = esc(self.facts(t, lang, genre=False)), self.others(t, lang)
             original = self.texts.get(t["versions"].get("originalDanish"), t)
-            # For the filter: also find Danish texts by their English title and the other way round
-            other = self.texts.get(t["versions"].get("britishEnglish" if lang == "da" else "originalDanish"), t)
-            data = {"title": rank[t["slug"]], "year": t["year"] or original["year"], "also": other["title"] if other is not t else ""}
+            # For the filter: also find a text by the titles of its other versions (original, modernised, English)
+            titles = [self.texts[v]["title"] for v in t["versions"].values() if v in self.texts and v != t["slug"]]
+            data = {"title": rank[t["slug"]], "year": t["year"] or original["year"], "also": " / ".join(dict.fromkeys(titles))}
             data = "".join(f' data-{k}="{esc(str(v))}"' for k, v in data.items() if v != "")
-            first = f'<q hidden>{esc(t["incipit"])}</q>' if t["incipit"] else ""
+            # Tales always show their first lines, as on the old site; other works only when a search finds them
+            first = f'<q{"" if t["genre"] == "tale" else " hidden"}>{esc(t["incipit"])}</q>' if t["incipit"] else ""
             out.append(f'<li data-themes="{" ".join(t["themes"])}"{data}>{self.thumbnail(t, original)}<div>'
                        f'<a href="{{root}}vaerker/{t["slug"]}/">{esc(t["title"])}</a>'
                        f'{self.also(t)} <small>{" · ".join(f for f in (facts, others) if f)}</small>{first}</div></li>')
@@ -490,6 +507,7 @@ class Site:
                 + menu("theme", words["theme"], [("", words["all_themes"], ""), *themes])
                 + menu("sort", words["sort"], [("-popularity", words["by_popularity"], ""), ("title", words["by_title"], ""),
                                                ("year", words["by_year"], "")])
+                + menu("view", words["view"], [("grid", words["grid"], ""), ("list", words["list"], "")])
                 + f'<p><span role="status" data-some="{words["some"]}" data-none="{words["none"]}"></span> '
                   f'<button type="reset" hidden>{words["reset"]}</button></p>\n</form>\n')
 

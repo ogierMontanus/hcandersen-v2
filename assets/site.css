@@ -80,6 +80,12 @@ main > section > h2[id] { margin-top: 3rem; }
 .list li[hidden] { display: none; }
 .list li > img { width: 4rem; height: 4rem; object-fit: cover; }
 .list li > img.papercut { object-fit: contain; padding: .4rem; box-sizing: border-box; background: var(--line); }
+.list.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr)); gap: 1.5rem; columns: auto; }
+.list.grid li { display: flex; flex-direction: column; padding: 0; border: 1px solid var(--line); background: #fff; }
+.list.grid li[hidden] { display: none; }
+.list.grid li > img { width: 100%; height: auto; aspect-ratio: 4 / 3; }
+.list.grid li > img.papercut { padding: 2rem; }
+.list.grid li > div { padding: .75rem 1rem 1rem; }
 .list small { display: block; color: var(--muted); }
 .list q { display: block; font-size: .9rem; quotes: none; }
 .list q[hidden] { display: none; }
