@@ -480,3 +480,18 @@ cite { font: .95rem var(--sans); }
   .notice, .site-header nav, .versions, .steps, .about details, .site-footer { display: none; }
   .work { display: block; }
 }
+
+/* Soft shapes, after the first version of the site: rounded corners, round
+   buttons, a gentle shadow on hover and fainter dividing lines */
+:root { --radius: .75rem; --soft-line: hsla(0, 0%, 44%, .2); --lift: 0 3px 16px rgba(0, 0, 0, .18); }
+.card, .list.grid li, .filter, main .panel, figure table, .text .tei-front1 { border-radius: var(--radius); }
+.list.grid li { overflow: hidden; }
+.card, .list.grid li { transition: box-shadow .2s ease, border-color .2s ease; }
+.card:hover, .list.grid li:hover { box-shadow: var(--lift); }
+.button, .jump a, .filter button { border-radius: 9999px; }
+.button, .filter button { padding-inline: 1.5rem; }
+.filter input, .filter select { border-radius: .5rem; border-color: var(--soft-line); }
+.card img, .list li > img, .images img, figure img, .text .illustration img { border-radius: .5rem; }
+.list.grid li > img { border-radius: 0; }
+.card, .jump a, .list li, .versions, .about details, .about { border-color: var(--soft-line); }
+.text .alternate .altcontent { border-radius: .5rem; }
