@@ -285,9 +285,12 @@ class Site:
         """A page that only sends the reader on to another address on the site, and to the same place in it."""
         url = "../" * len(path.split("/")) + target
         place = "" if "#" in target else " + location.hash"
+        head = f'<link rel="canonical" href="{self.config["live"]}/{target.partition("#")[0]}">'
+        if self.config["test"]:
+            head = '<meta name="robots" content="noindex">'
         (SITE / path).mkdir(parents=True, exist_ok=True)
         (SITE / path / "index.html").write_text(
-            f'<!DOCTYPE html>\n<meta charset="utf-8">\n<title>hcandersen.dk</title>\n<meta name="robots" content="noindex">\n'
+            f'<!DOCTYPE html>\n<meta charset="utf-8">\n<title>hcandersen.dk</title>\n{head}\n'
             f'<script>location.replace("{url}"{place})</script>\n'
             f'<noscript><meta http-equiv="refresh" content="0; url={url}"></noscript>\n<a href="{url}">hcandersen.dk/{target}</a>\n',
             encoding="utf-8", newline="\n")
@@ -313,8 +316,8 @@ class Site:
             return f'href="{{root}}{path[1:]}{rest}"'
 
         body = re.sub(r'href="(/[^"#?]*)([^"]*)"', link, body)
-        body = re.sub(r'<img src="/billeder/([^"]+)">',
-                      lambda m: self.images.tag(m[1], "{root}", lazy=False) or "MISSING", body)
+        body = re.sub(r'<img src="/billeder/([^"]+)"(?: alt="([^"]*)")?>',
+                      lambda m: self.images.tag(m[1], "{root}", html.unescape(m[2] or ""), lazy=False) or "MISSING", body)
         body = re.sub(r"<figure>MISSING.*?</figure>\n?", "", body, flags=re.S)
         return body.replace("MISSING", "")
 
@@ -339,6 +342,11 @@ class Site:
         body = re.sub(r"<img [^>]*>", illustration, body)
         if chapter is not None:
             body = re.sub(r'href="#([^"]+)"', to_chapter, body)
+        # One main heading on a page, and no id twice: links go to the first in any case
+        first, mark, rest = body.partition("</h1>")
+        body = first + mark + re.sub(r"(</?)h1\b", r"\1h2", rest)
+        seen = set()
+        body = re.sub(r' id="([^"]*)"', lambda m: "" if m[1] in seen else seen.add(m[1]) or m[0], body)
         # Word comments open on hover; tabindex makes them work by tap and keyboard
         return re.sub(r'(<span class="[^"]*\balternate\b[^"]*")', r'\1 tabindex="0"', body)
 

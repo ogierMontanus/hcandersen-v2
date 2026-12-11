@@ -14,8 +14,9 @@ The texts are TEI files. [opm](https://pypi.org/project/open-processing-model/) 
 | `/vaerker/<file name>/<xml:id>/` | One chapter. Only works of more than 24,000 words are divided; the address above then shows their contents |
 | `/vaerker/<file name>/<file name>.epub` | The text as an e-book |
 | `/vaerker/<file name>/<file name>.pdf` | The text as a PDF file (A5) with the word comments as footnotes |
-| `/vaerker/`, `/en/works/` | Lists of all works and of the English translations, with a filter |
+| `/vaerker/`, `/en/works/` | Lists of all works and of the English translations, with a filter. The most popular works in each genre come first |
 | `/vaerker/?genre=tale&theme=tro&searchValue=klokke&sort=-popularity` | A filtered list. The parameters are those of the old site, so old links still work |
+| `/404.html`, `/sitemap.xml`, `/robots.txt` | Page for unknown addresses, and information for search engines |
 | `/works.json` | The same information as data: titles, years, genres, themes, versions and sections |
 
 Links to a place in a long work, such as `/vaerker/o-t/#div0055`, go on to the right chapter. Links with the old site's names for sections, such as `/vaerker/digte-1830/#digte-1830/#moderen-med-barnet`, go to the section's present `xml:id`. This needs a few lines of JavaScript on the page. The only other script is the filter (`assets/filter.js`, without libraries); without it the whole list is shown.
@@ -30,9 +31,10 @@ The TEI files, the ODDs and the original images are not in this repository.
 
 | File | Purpose |
 |---|---|
-| `site.toml` | The editorial pages, alternative titles, short addresses and old addresses |
+| `site.toml` | Test site or live site, the editorial pages, alternative titles, short addresses and old addresses |
 | `content/` | Text of the editorial pages |
 | `old_sections.json` | Old names of sections and the `xml:id` each has now |
+| `comments.json` | Word comments that the TEI files refer to but do not contain |
 | `templates/` | Header, menu and footer, in Danish and English, and the look of the PDF files (`text.typ.tpl`) |
 | `assets/` | Stylesheet, logo and filter |
 | `opm.toml` | Settings for opm |
@@ -54,7 +56,9 @@ You need Python 3.12 or later, [ImageMagick](https://imagemagick.org/) and acces
 4. `python check.py` (about four minutes)
 5. `python -m http.server -d _site` and open <http://localhost:8000>
 
-`check.py` stops with an error if a link or image is broken, if a page, e-book or PDF file has lost words compared with its TEI file, if texts are missing, or if private material has ended up in `_site/`.
+`check.py` stops with an error if a link or image is broken, if a page, e-book or PDF file has lost words compared with its TEI file, if texts are missing, if a word comment is empty, or if private material has ended up in `_site/`.
+
+**Word comments.** A marked word in a TEI file refers to a row in the file's comment table. If the row is missing, the build uses `comments.json` (taken from the edition's full volumes) or the copy of the comment beside the word. A row in the TEI file always wins, so entries in `comments.json` can be deleted when the files are corrected.
 
 **Keep the `xml:id`s of sections in the TEI files as they are.** Links from other sites depend on them, and `check.py` reports an error if one that `old_sections.json` uses is gone.
 
@@ -63,3 +67,23 @@ To add a text, put its TEI file in the folder named in `local.toml` and build ag
 ## Publish
 
 `python publish.py` runs the checks and then pushes the contents of `_site/` to the `gh-pages` branch, which GitHub Pages serves. Nothing else goes to that branch.
+
+`main` can be protected. `gh-pages` can be protected against deletion and force pushes, but must accept ordinary pushes, or `publish.py` fails.
+
+## Go live on hcandersen.dk
+
+The site is closed to search engines and shows a notice as long as `test = true` in `site.toml`. With `test = false` the build has no notice, is open to search engines and contains a `CNAME` file. That file makes GitHub send visitors from the test address to hcandersen.dk, so publish it only when the domain is about to move.
+
+Before:
+
+1. Verify the domain for the GitHub account that owns this repository (Settings → Pages → Add a domain). GitHub gives a TXT record for the DNS. This keeps others from using the domain.
+2. Write down the present DNS records, and lower their TTL to 300 seconds a day ahead. Leave the mail records (MX, SPF, DKIM) alone.
+3. Keep the old site and its database running until the new one has been checked. To go back, restore the old DNS records.
+
+On the day:
+
+1. Set `test = false`, then run `python build.py` and `python publish.py`.
+2. Under Settings → Pages, check that the custom domain is `hcandersen.dk`.
+3. Change the DNS: for `hcandersen.dk` the A records 185.199.108.153, 185.199.109.153, 185.199.110.153 and 185.199.111.153, and no other A or AAAA records; for `www` a CNAME record to `ogiermontanus.github.io`. Compare with [GitHub's instructions](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site) first, since the addresses can change.
+4. When GitHub has made the certificate (up to 24 hours), turn on "Enforce HTTPS".
+5. Open some old addresses and submit `https://hcandersen.dk/sitemap.xml` in Google Search Console.
