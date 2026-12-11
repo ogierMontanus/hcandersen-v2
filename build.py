@@ -146,7 +146,10 @@ def alphabetical(text):
 
 
 def add_other_titles(texts, also_known_as):
-    """Give Danish texts the other titles of their work: modern spelling and later titles."""
+    """Give Danish texts the other titles of their work: modern spelling and later titles.
+
+    other_titles is for searching and holds both. shown_titles is what the pages
+    display: only later titles. Modern spelling is never shown, only searched."""
     if unknown := set(also_known_as) - set(texts):
         sys.exit(f"also_known_as in site.toml names unknown texts: {', '.join(unknown)}")
 
@@ -155,12 +158,16 @@ def add_other_titles(texts, also_known_as):
 
     for text in texts.values():
         text["other_titles"] = []
+        text["shown_titles"] = []
         if text["kind"] != "britishEnglish":
             original, modern = (text["versions"].get(k) for k in ("originalDanish", "modernDanish"))
-            titles = [texts[s]["title"] for s in (original, modern) if s] + [also_known_as.get(original, "")]
+            later = also_known_as.get(original, "")
+            titles = [texts[s]["title"] for s in (original, modern) if s] + [later]
             for title in titles:
                 if title and plain(title) not in map(plain, [text["title"], *text["other_titles"]]):
                     text["other_titles"].append(title)
+                    if title == later:
+                        text["shown_titles"].append(title)
 
 
 def add_themes(texts):
@@ -379,7 +386,7 @@ class Site:
             f'<a href="{{root}}vaerker/{s}/"{" aria-current=\"page\"" if s == slug else ""}>{VERSIONS[lang][k]}</a>'
             for k, s in text["versions"].items() if s in self.texts)
         name, url = text["licence"]
-        other = f'<p>Også kendt som: {esc(" / ".join(text["other_titles"]))}</p>\n' if text["other_titles"] else ""
+        other = f'<p>Også kendt som: {esc(" / ".join(text["shown_titles"]))}</p>\n' if text["shown_titles"] else ""
 
         def frame(body):
             return f"""<div class="work">
@@ -443,7 +450,7 @@ class Site:
         return " · ".join(f for f in facts if f)
 
     def also(self, text):
-        return f' <span class="also">({esc(" / ".join(text["other_titles"]))})</span>' if text["other_titles"] else ""
+        return f' <span class="also">({esc(" / ".join(text["shown_titles"]))})</span>' if text["shown_titles"] else ""
 
     def others(self, text, lang):
         return " · ".join(f'<a href="{{root}}vaerker/{s}/">{VERSIONS[lang][k]}</a>' for k, s in text["versions"].items()
