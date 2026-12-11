@@ -1,8 +1,9 @@
 // Filters the list of works. Without this script the page shows the whole list.
 (function () {
   var form = document.querySelector(".filter"), status = form.querySelector("[role=status]");
-  var fields = ["searchValue", "genre", "theme", "sort"].map(function (n) { return form.elements[n]; })
+  var fields = ["searchValue", "genre", "theme", "sort", "view"].map(function (n) { return form.elements[n]; })
     .filter(Boolean);
+  var view = form.elements.view;
   var lists = Array.from(document.querySelectorAll(".list")).map(function (list) {
     return { list: list, heading: list.previousElementSibling, items: Array.from(list.children).map(function (li, i) {
       var first = li.querySelector("q");
@@ -30,16 +31,18 @@
             return v && v.toLowerCase() === value.toLowerCase();
           });
         });
-        value = found ? found.value : field.options[0].value;
+        value = found ? found.value : field.name === "view" ? "" : field.options[0].value;
       }
       field.value = value;
     });
+    if (view && !view.value) view.value = standard();
   }
 
   function write() {
     var query = new URLSearchParams();
     fields.forEach(function (field) {
-      if (field.value && !(field.options && field.selectedIndex === 0)) query.set(field.name, field.value);
+      if (field === view ? field.value !== standard() : field.value && !(field.options && field.selectedIndex === 0))
+        query.set(field.name, field.value);
     });
     history.replaceState(null, "", location.pathname + (String(query) && "?" + query));
   }
@@ -56,7 +59,8 @@
         var hit = right && (!value.theme || item.themes.includes(value.theme)) &&
           (byName || has(item.names + " " + item.opening));
         item.li.hidden = !hit;
-        if (item.first) item.first.hidden = byName; // show the first line when it is the reason for the hit
+        // Tales always show their first lines; other works when the first line is the reason for the hit
+        if (item.first && part.list.dataset.genre !== "tale") item.first.hidden = byName;
         count += hit;
       });
       part.items.slice().sort(function (a, b) {
@@ -65,6 +69,7 @@
           value.sort === "title" ? a.title - b.title : a.order - b.order;
       }).forEach(function (item) { part.list.append(item.li); });
       part.list.hidden = !count;
+      part.list.classList.toggle("grid", value.view === "grid");
       if (part.heading.tagName === "H2") part.heading.hidden = !count;
       shown += count;
       all += part.items.length;
@@ -73,9 +78,17 @@
     form.querySelector("[type=reset]").hidden = shown === all && !words.length;
   }
 
-  form.addEventListener("input", function () { write(); show(); });
+  // Tales are shown as cards, other works as a list, unless the reader chooses
+  function standard() {
+    var genre = form.elements.genre ? form.elements.genre.value : lists.length === 1 && lists[0].list.dataset.genre;
+    return genre === "tale" ? "grid" : "list";
+  }
+  form.addEventListener("input", function (e) {
+    if (e.target.name === "genre" && !new URLSearchParams(location.search).has("view")) view.value = standard();
+    write(); show();
+  });
   form.addEventListener("submit", function (e) { e.preventDefault(); });
-  form.addEventListener("reset", function () { setTimeout(function () { write(); show(); }); });
+  form.addEventListener("reset", function () { setTimeout(function () { view.value = standard(); write(); show(); }); });
   addEventListener("popstate", function () { read(); show(); });
   var jump = document.querySelector(".jump");
   if (jump) jump.hidden = true; // the genre menu does the same
