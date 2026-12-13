@@ -200,6 +200,12 @@ to = "05-31"
 reason = "Storkene er kommet hjem til taget"
 
 [[text]]
+address = "der-er-forskjel"
+from = "05-01"
+to = "05-31"
+reason = "Æblegrenen står i blomst – det var i maj måned"
+
+[[text]]
 address = "digte-1830#flyttedagen-i-april"
 from = "04-01"
 to = "04-30"
