@@ -1,0 +1,16 @@
+# Copy to local.toml (ignored by git) and fill in the paths on your machine.
+
+# Folder with the TEI files, one per text
+works = "/path/to/sv-data/data/works"
+
+# Folder with sv.odd and sv-custom.css
+odd = "/path/to/sv/resources/odd"
+
+# Folder with works.odd
+manuscripts_odd = "/path/to/andersen-data/opm/odd"
+
+# Folders and zip files searched for images, in this order
+images = [
+  "/path/to/sv-data/data/images",
+  "/path/to/uploads.zip",
+]
