@@ -5,6 +5,7 @@ __pycache__/
 
 # Local paths and private source material: never commit
 local.toml
+.sources/
 private/
 *.sql
 *.gz

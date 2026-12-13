@@ -69,6 +69,28 @@ To add a text, put its TEI file in the folder named in `local.toml` and build ag
 
 `python publish.py` runs the checks and then pushes the contents of `_site/` to the `gh-pages` branch, which GitHub Pages serves. Nothing else goes to that branch.
 
+### Publish automatically
+
+`.github/workflows/publish.yml` builds the site and runs `publish.py` on GitHub whenever `main` changes, for instance when a pull request is merged. It can also be started by hand: Actions → Publish site → Run workflow. It takes the private sources from the repository `ogierMontanus/KlausPMortensen`:
+
+| Needed | Path in KlausPMortensen |
+|---|---|
+| TEI files | `git-sv/sv-data/data/works` |
+| `sv.odd`, `sv-custom.css` | `git-sv/sv/resources/odd` |
+| Illustrations of the texts | `git-sv/sv-data/data/images` |
+| `works.odd` (from andersen-data, `opm/odd`) | `hcandersen-v2-build/works.odd` |
+| Pictures of the editorial pages (`uploads.zip`) | `hcandersen-v2-build/uploads.zip`, or unpacked in `hcandersen-v2-build/uploads/` |
+
+GitHub refuses files over 100 MB; if `uploads.zip` is larger, commit the pictures unpacked.
+
+Once, before the first run:
+
+1. Make a fine-grained personal access token (GitHub → Settings → Developer settings → Fine-grained tokens) with access to the repository KlausPMortensen only and the permission Contents: Read-only.
+2. In this repository, Settings → Secrets and variables → Actions → New repository secret, named `SOURCES_TOKEN`, with the token as its value.
+3. If `gh-pages` is protected, let GitHub Actions push to it.
+
+Without the secret or the two files in `hcandersen-v2-build/`, the run stops with a message that says what is missing. Its log is public, as the repository is; it shows titles and paths, never the texts.
+
 `main` can be protected. `gh-pages` can be protected against deletion and force pushes, but must accept ordinary pushes, or `publish.py` fails.
 
 ## Go live on hcandersen.dk

@@ -1,0 +1,109 @@
+# Builds the site and publishes it to gh-pages whenever main changes
+# (a merged pull request, for instance), or by hand from the Actions tab.
+#
+# The TEI files, the ODDs and the original images are private and not in this
+# repository. The job reads them from the private repository named in SOURCES,
+# with a token saved in this repository as the secret SOURCES_TOKEN. See
+# "Publish automatically" in README.md.
+
+name: Publish site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write  # publish.py pushes to gh-pages
+
+concurrency:  # one publish at a time; a newer merge waits for the running one
+  group: publish
+  cancel-in-progress: false
+
+env:
+  SOURCES: ogierMontanus/KlausPMortensen
+  WORKS: git-sv/sv-data/data/works
+  IMAGES: git-sv/sv-data/data/images
+  ODD: git-sv/sv/resources/odd
+  EXTRA: hcandersen-v2-build  # works.odd, and uploads.zip or a folder uploads/
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check that the sources can be read
+        env:
+          TOKEN: ${{ secrets.SOURCES_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::The secret SOURCES_TOKEN is missing. See 'Publish automatically' in README.md."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.SOURCES }}
+          token: ${{ secrets.SOURCES_TOKEN }}
+          path: .sources
+          persist-credentials: false
+          sparse-checkout: |
+            ${{ env.WORKS }}
+            ${{ env.IMAGES }}
+            ${{ env.ODD }}
+            ${{ env.EXTRA }}
+
+      - name: Write local.toml
+        run: |
+          S="$GITHUB_WORKSPACE/.sources"
+          if [ ! -f "$S/$EXTRA/works.odd" ]; then
+            echo "::error::$SOURCES has no $EXTRA/works.odd (from andersen-data, opm/odd). Add it there."
+            exit 1
+          fi
+          images="\"$S/$IMAGES\""
+          [ -d "$S/$EXTRA/uploads" ] && images="$images, \"$S/$EXTRA/uploads\""
+          [ -f "$S/$EXTRA/uploads.zip" ] && images="$images, \"$S/$EXTRA/uploads.zip\""
+          if [ "$images" = "\"$S/$IMAGES\"" ]; then
+            echo "::error::$SOURCES has neither $EXTRA/uploads.zip nor $EXTRA/uploads/ (the pictures of the articles and the front page). Add one of them."
+            exit 1
+          fi
+          cat > local.toml <<TOML
+          works = "$S/$WORKS"
+          odd = "$S/$ODD"
+          manuscripts_odd = "$S/$EXTRA"
+          images = [$images]
+          TOML
+          cat local.toml
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install
+        run: |
+          pip install -r requirements.txt
+          sudo apt-get update -q && sudo apt-get install -y -q imagemagick
+          # build.py calls ImageMagick 7's "magick"; Ubuntu has ImageMagick 6
+          mkdir -p "$RUNNER_TEMP/bin"
+          printf '#!/bin/sh\nif [ "$1" = identify ]; then shift; exec identify "$@"; fi\nexec convert "$@"\n' > "$RUNNER_TEMP/bin/magick"
+          chmod +x "$RUNNER_TEMP/bin/magick"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Keep converted images between runs
+        uses: actions/cache@v4
+        with:
+          path: .build/images
+          key: images-${{ github.run_id }}
+          restore-keys: images-
+
+      - name: Build
+        run: python build.py
+
+      - name: Check and publish
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python publish.py
