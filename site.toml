@@ -21,7 +21,7 @@ en = 'Test version. The official edition is at <a href="https://hcandersen.dk/en
 "essays" = "artikler/"
 "kontakt" = "om/"
 "andersen-og-julen" = "hcandersen-julen/"
-"en/essays" = "artikler/"
+"en/essays" = "en/articles/"
 "vaerker/17-mit-livs-eventyr-inklusive-fortsaettelse-og-tillaeg-1855-1877" = "vaerker/mit-livs-eventyr-1855-1877/"
 "vaerker/ahasverus-1848" = "vaerker/ahasverus/"
 "vaerker/en-historie" = "vaerker/en-historie-1845/"
@@ -188,3 +188,54 @@ title = "H.C. Andersen og science fiction"
 description = "Hvordan ser verden ud om tusinde år? Når man stiller det spørgsmål, vil de fleste komme i tvivl om, hvad de skal svare. Science fiction er kendt for at være den litterære genre, der kommer med forskellige bud på, hvordan fremtiden kan komme til at tage sig ud. Selv om der ikke er tradition for at genrebestemme nogle af Andersens tekster som science fiction, findes der rundt omkring i forfatterskabet nogle få bidrag, der kan rubriceres som sådan."
 article = true
 image = "HCA_2017_30-i161769_cut.jpg"
+
+# The articles in English, in the same order. Translated with the pipeline in
+# ehdm-article-translation, which also takes corrections made here back into its
+# translation memory (scripts/harvest_site.py), so correct the English pages here
+# or in its review files as you like.
+[[pages]]
+slug = "en/h-c-andersen-og-blomsterne"
+title = "Hans Christian Andersen and flowers"
+description = "For Hans Christian Andersen and many of his contemporaries in the nineteenth century, flowers could awaken a variety of feelings, moods and memories, but they are almost always linked to an idea of the particularly attractive beauty of flowers, both to the eye and to the nose."
+article = true
+image = "HCA_1969_25-AL-i41969.jpg"
+
+[[pages]]
+slug = "en/hcandersen-julen"
+title = "Hans Christian Andersen and Christmas"
+description = "Did you know that Hans Christian Andersen loved celebrating Christmas? Christmas Eve and Christmas Day were special days for him all his life, even though where and how he was able to spend them varied enormously."
+article = true
+image = "Hans-Tegner-Grantraeet.jpg"
+
+[[pages]]
+slug = "en/uregerligt-billedsprog"
+title = "An unruly imagery"
+description = "Today’s literature inspired by Hans Christian Andersen reminds us how sensuous Andersen’s universe is. His gaze reveals the fairy tales that lie hidden everywhere."
+article = true
+image = "Eventyrdigte_55.jpg"
+
+[[pages]]
+slug = "en/doeden-i-forfatterskabet"
+title = "Death in the works of Hans Christian Andersen"
+description = "Death. A final ending? The associations are dark and sorrowful. Andersen’s works offer other views of death. Sometimes death is something indescribable that haunts the background. At other times Death is brought to life and appears on an equal footing with the princess, the nightingale and the swineherd. Read more about Death, the moment of death and the life of the soul after death in Andersen."
+article = true
+image = "0072_HCA-1969-25-U.jpg"
+
+[[pages]]
+slug = "en/hcandersen-silkeborg-papirfabrik"
+title = "Hans Christian Andersen and Silkeborg Paper Mill"
+description = "Michael Drewsen (1804-1874) founded Silkeborg Paper Mill together with his father and brother in 1844. The water power of the river Gudenå was ideal for building a paper mill that could supply the factory with energy. In the 1820s his father, J.C. Drewsen, had made Strandmøllen, north of Copenhagen, the most modern paper mill in Denmark."
+article = true
+image = "Silkeborg-Papirfabrik.jpg"
+
+[[pages]]
+slug = "en/andersen-science-fiction"
+title = "Hans Christian Andersen and science fiction"
+description = "What will the world look like in a thousand years? Ask that question, and most people will be unsure what to answer. Science fiction is known as the literary genre that offers different ideas of what the future may come to look like. Although there is no tradition of classifying any of Andersen’s texts as science fiction, there are, here and there in his work, a few pieces that can be described as such."
+article = true
+image = "HCA_2017_30-i161769_cut.jpg"
+
+[[pages]]
+slug = "en/om-hc-andersen"
+title = "Life and works"
+description = "Biographical information about Hans Christian Andersen and a timeline of his life and works"
