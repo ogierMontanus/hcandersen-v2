@@ -130,6 +130,7 @@ def read_header(path):
         "sections": [(d.get(ID), plain(d.find(f"{TEI}head"))) for d in body.iter(f"{TEI}div")
                      if d.get(ID) and d.find(f"{TEI}head") is not None and d.get("type") != "work"],
         "words": len("".join(body.itertext()).split()),
+        "section_words": {d.get(ID): len("".join(d.itertext()).split()) for d in body.iter(f"{TEI}div") if d.get(ID)},
         "modified": int(path.stat().st_mtime),
     }
 

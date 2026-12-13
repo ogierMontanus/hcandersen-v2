@@ -24,6 +24,7 @@ from string import Template
 from urllib.parse import quote, unquote
 
 import texts as tei
+import weekly
 from ebook import write_epub
 
 HERE = Path(__file__).parent
@@ -347,6 +348,13 @@ class Site:
         body = re.sub(r"<figure>MISSING.*?</figure>\n?", "", body, flags=re.S)
         return body.replace("MISSING", "")
 
+    def link(self, slug, anchor=""):
+        """The address of a text, or of a section in it, also when the work is divided into chapters."""
+        if anchor and anchor in self.anchors.get(slug, {}):
+            chapter = self.chapters[slug][self.anchors[slug][anchor]]
+            return f"{{root}}vaerker/{slug}/{chapter}/" + ("" if chapter == anchor else f"#{anchor}")
+        return f"{{root}}vaerker/{slug}/" + (f"#{anchor}" if anchor else "")
+
     # Texts
 
     def finish(self, body, text, words, chapter=None):
@@ -605,7 +613,7 @@ def main():
 
     own_css = (HERE / "assets/site.css").read_text(encoding="utf-8")
     (SITE / "assets/site.css").write_text(site_css + "\n" + own_css, encoding="utf-8", newline="\n")
-    for name in ("logo.svg", "filter.js"):
+    for name in ("logo.svg", "filter.js", "weekly.js"):
         shutil.copy(HERE / "assets" / name, SITE / "assets")
     shutil.copytree(HERE / "assets/papercuts", SITE / "assets/papercuts", dirs_exist_ok=True)
     (SITE / "works.json").write_text(works_json(texts), encoding="utf-8")
@@ -655,6 +663,8 @@ def main():
         "Alle artikler", "Alle artikler om H.C. Andersens værker", site.articles()))
     site.write("", "hcandersen.dk", "Læs H.C. Andersens værker", "\n".join([
         site.content("forside"),
+        weekly.render(weekly.load(texts, config["short_addresses"], partial=bool(chosen)), site.link,
+                      lambda t: site.thumbnail(t, t)),
         section("Eventyr", "Læs de populære eventyr", site.cards(popular(danish)), 2),
         section("Alle værker", "Find værker efter genre", site.genres(danish), 2),
         section("Artikler", "Dyk ned i forfatterskabet", site.articles(), 2, panel=True)]))

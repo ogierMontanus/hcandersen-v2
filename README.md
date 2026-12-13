@@ -19,7 +19,9 @@ The texts are TEI files. [opm](https://pypi.org/project/open-processing-model/) 
 | `/404.html`, `/sitemap.xml`, `/robots.txt` | Page for unknown addresses, and information for search engines |
 | `/works.json` | The same information as data: titles, years, genres, themes, versions and sections |
 
-Links to a place in a long work, such as `/vaerker/o-t/#div0055`, go on to the right chapter. Links with the old site's names for sections, such as `/vaerker/digte-1830/#digte-1830/#moderen-med-barnet`, go to the section's present `xml:id`. This needs a few lines of JavaScript on the page. The only other script is the filter (`assets/filter.js`, without libraries); without it the whole list is shown.
+Links to a place in a long work, such as `/vaerker/o-t/#div0055`, go on to the right chapter. Links with the old site's names for sections, such as `/vaerker/digte-1830/#digte-1830/#moderen-med-barnet`, go to the section's present `xml:id`. This needs a few lines of JavaScript on the page. The only other scripts are the filter (`assets/filter.js`, without libraries), without which the whole list is shown, and Ugens udvalg on the front page (`assets/weekly.js`), without which the front page shows the selection of the week the site was built.
+
+**Ugens udvalg.** The front page has a section with texts that fit the time of year. `weekly.toml` names them, each with the days of the year when it fits and a reason that the page shows. A rule can bring in all texts with a theme, such as the uncanny tales (`uhygge`) up to Halloween, and poems written for a certain day are shown only on that day, one a day. For every week of the next five years, `weekly.py` picks one main text, at random but the same for all visitors that week, and up to five texts of further reading: at most two tales, at least one poem, at most one text of more than 30 minutes (travel accounts apart). Reading times are those of the TEI headers, or one minute for every 200 words. The build stops if `weekly.toml` names a text or section that does not exist.
 
 Themes come from the keywords in the TEI headers. `THEMES` in `build.py` gives their names in Danish and English. A text without keywords gets those of its other versions.
 
@@ -32,14 +34,16 @@ The TEI files, the ODDs and the original images are not in this repository.
 | File | Purpose |
 |---|---|
 | `site.toml` | Test site or live site, the editorial pages, alternative titles, short addresses and old addresses |
+| `weekly.toml` | The texts of Ugens udvalg on the front page and when each fits |
 | `content/` | Text of the editorial pages |
 | `old_sections.json` | Old names of sections and the `xml:id` each has now |
 | `comments.json` | Word comments that the TEI files refer to but do not contain |
 | `templates/` | Header, menu and footer, in Danish and English, and the look of the PDF files (`text.typ.tpl`) |
-| `assets/` | Stylesheet, logo, filter, the logos of the colophon and eight paper cuts by Andersen. In the lists, tales show their own picture and other works a paper cut, chosen by the file name, as on the old site |
+| `assets/` | Stylesheet, logo, filter, the script of Ugens udvalg, the logos of the colophon and eight paper cuts by Andersen. In the lists, tales show their own picture and other works a paper cut, chosen by the file name, as on the old site |
 | `opm.toml` | Settings for opm |
 | `build.py` | Builds the site into `_site/` |
 | `texts.py` | Reads the TEI files, divides long works and runs opm |
+| `weekly.py` | Picks the texts of Ugens udvalg for each week |
 | `colophon.py` | Title page and colophon of e-books and PDF files, after the specification of March 2024 |
 | `ebook.py` | Packs the e-books |
 | `pdf.py` | Makes the PDF files with [Typst](https://typst.app/) |

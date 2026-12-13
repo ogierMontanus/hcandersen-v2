@@ -1,0 +1,812 @@
+# Ugens udvalg: the selection of texts on the front page, which changes every week.
+#
+# Each week (Monday to Sunday) has a pool: every [[text]] whose window touches that week,
+# and the texts that a [[theme]] brings in. One text from the pool is the main text and up
+# to five others are shown as further reading. The choice is random, but the same for all
+# visitors during the week, and a new one every year. A [[day]] text is shown only on its day.
+#
+# address  the web address of the text after /vaerker/, or its file name. Add #id for a section
+# from/to  month-day; a window may run past New Year ("12-27" to "01-06")
+# reason   why the text fits the time of year, shown on the page
+# title    optional: shown instead of the text's own title
+# weight   how likely the text is to be the main text (default 1). Texts that take more than
+#          30 minutes count a quarter, except travel accounts
+#
+# Main text and further reading have at most two tales (texts from a [[theme]] with
+# no_tale_limit do not count), at least one poem when the week has one, at most one text of
+# more than 30 minutes (travel accounts apart), texts that fit all year only
+# ("01-01" to "12-31") in weeks with few texts of their own, and five texts of further
+# reading. A text may be listed twice with two windows.
+
+# --- Christmas
+
+[[text]]
+address = "grantraeet"
+from = "12-01"
+to = "12-26"
+reason = "Juletræet venter hele året på juleaften – og hvad så bagefter?"
+weight = 3
+
+[[text]]
+address = "det-gamle-egetraees-sidste-droem"
+from = "12-15"
+to = "12-26"
+reason = "»Et Jule-Eventyr«: det gamle egetræ drømmer juleaften"
+weight = 3
+
+[[text]]
+address = "kroeblingen"
+from = "12-15"
+to = "12-26"
+reason = "Begynder juleaften med juletræ og en eventyrbog i julegave"
+weight = 3
+
+[[text]]
+address = "det-store-julebord"
+from = "12-01"
+to = "12-26"
+reason = "Et digt om julebordet"
+weight = 3
+
+[[text]]
+address = "deviser-med-presenterne-paa-et-juletraee"
+from = "12-15"
+to = "12-24"
+reason = "Små vers til julegaverne under juletræet"
+weight = 3
+
+[[text]]
+address = "faedrelandske-vers-og-sange-under-krigen-1851#ved-juletraeet"
+from = "12-15"
+to = "12-26"
+reason = "Et juledigt fra krigsårene"
+weight = 3
+
+# --- New Year
+
+[[text]]
+address = "den-lille-pige-med-svovlstikkerne"
+from = "12-27"
+to = "01-01"
+reason = "Foregår årets sidste aften i sne og kulde"
+weight = 3
+
+[[text]]
+address = "tolv-med-posten"
+from = "12-27"
+to = "01-06"
+reason = "Årets tolv måneder ankommer med postvognen nytårsnat"
+weight = 3
+
+[[text]]
+address = "taarnvaegteren-ole"
+from = "12-27"
+to = "01-06"
+reason = "Et nytårsbesøg hos tårnvægteren"
+weight = 3
+
+[[text]]
+address = "et-kjoebenhavnsk-eventyr-nytaarsnat"
+from = "12-27"
+to = "01-06"
+reason = "Et københavnsk eventyr nytårsnat"
+weight = 3
+
+[[text]]
+address = "hilsen-nytaars-nat"
+from = "12-27"
+to = "01-01"
+reason = "En hilsen nytårsnat"
+weight = 3
+
+[[text]]
+address = "nytaarsmorgen"
+from = "12-31"
+to = "01-06"
+reason = "Et lille digt til nytårsmorgen"
+weight = 3
+
+[[text]]
+address = "fodreise-fra-holmens-canal-til-oestpynten-af-amager#div0052"
+from = "12-27"
+to = "01-06"
+reason = "Andersens første bog begynder nytårsnat 1828"
+weight = 3
+
+# --- Winter
+
+[[text]]
+address = "sneemanden"
+from = "12-01"
+to = "02-28"
+reason = "Sneemanden længes efter kakkelovnen"
+
+[[text]]
+address = "sneedronningen"
+from = "12-01"
+to = "02-28"
+reason = "Vinterens store eventyr – et langt et, til de mørke aftener"
+weight = 2
+
+[[text]]
+address = "folkesangens-fugl"
+from = "01-01"
+to = "02-28"
+reason = "Et vinterbillede med sne over gravhøjen"
+
+[[text]]
+address = "ved-det-yderste-hav"
+from = "11-15"
+to = "01-31"
+reason = "Polarvinterens lange nat"
+
+[[text]]
+address = "et-vinterstykke-tegnet-med-blaek-og-pen"
+from = "01-01"
+to = "02-28"
+reason = "Et vinterdigt"
+
+[[text]]
+address = "lille-svends-udtalelse-om-vejrliget-i-vinter"
+from = "01-01"
+to = "02-28"
+reason = "Lille Svend om vintervejret"
+
+# --- Spring
+
+[[text]]
+address = "fastelavns-sang"
+from = "02-01"
+to = "03-07"
+reason = "Til fastelavn"
+weight = 2
+
+[[text]]
+address = "fastelavnsvise"
+from = "02-01"
+to = "03-07"
+reason = "Til fastelavn"
+weight = 2
+
+[[text]]
+address = "den-lille-idas-blomster"
+from = "02-15"
+to = "04-15"
+reason = "Blomsterne holder bal – og fastelavnsriset er med"
+
+[[text]]
+address = "digte-1830#martsviolerne"
+from = "03-01"
+to = "03-31"
+reason = "Martsviolerne"
+weight = 2
+
+[[text]]
+address = "foraarssang"
+from = "03-01"
+to = "04-30"
+reason = "Fra sne og skøjteløb til vår"
+
+[[text]]
+address = "sommergjaekken"
+from = "02-15"
+to = "03-31"
+reason = "Vintergækken der springer ud for tidligt"
+
+[[text]]
+address = "storkene"
+from = "04-01"
+to = "05-31"
+reason = "Storkene er kommet hjem til taget"
+
+[[text]]
+address = "digte-1830#flyttedagen-i-april"
+from = "04-01"
+to = "04-30"
+reason = "Flyttedag i april"
+weight = 2
+
+[[text]]
+address = "flyttedagen"
+from = "04-01"
+to = "04-30"
+reason = "Flyttedag hos tårnvægteren Ole"
+
+[[text]]
+address = "hvad-man-kan-hitte-paa"
+from = "03-20"
+to = "04-25"
+reason = "Den unge mand vil være digter til påske"
+
+# --- Summer
+
+[[text]]
+address = "uden-faelles-titel-1858"
+title = "Vexelsang ved Kilden"
+from = "06-20"
+to = "06-24"
+reason = "En sang til sankthans"
+weight = 3
+
+[[text]]
+address = "midsommar-resan-en-vall-fart"
+from = "06-20"
+to = "06-24"
+reason = "En midsommerrejse"
+weight = 3
+
+[[text]]
+address = "sommerfuglen"
+from = "06-01"
+to = "08-31"
+reason = "Sommerfuglen frier til blomsterne hele sommeren"
+
+[[text]]
+address = "boghveden"
+from = "07-01"
+to = "08-31"
+reason = "Uvejr over kornmarken"
+
+[[text]]
+address = "solskins-historier"
+from = "06-01"
+to = "08-31"
+reason = "Historier fortalt af solskinnet"
+
+[[text]]
+address = "grethes-glaede-over-sommeren"
+from = "06-01"
+to = "08-31"
+reason = "Et sommerdigt"
+
+[[text]]
+address = "sneglen-og-rosenhaekken"
+from = "06-01"
+to = "08-31"
+reason = "Rosenhækken blomstrer sommer efter sommer"
+
+# --- Travel accounts before the summer holidays: long ones are allowed here
+
+[[text]]
+address = "brudstykke-af-en-udflugt-i-sommeren-1829"
+from = "06-15"
+to = "06-30"
+reason = "En sommerudflugt – læsning til ferien"
+weight = 3
+
+[[text]]
+address = "silkeborg-rejseskildringen"
+from = "06-15"
+to = "06-30"
+reason = "Et dansk rejsemål – læsning til ferien"
+weight = 3
+
+[[text]]
+address = "skagen"
+from = "06-15"
+to = "06-30"
+reason = "Et dansk rejsemål – læsning til ferien"
+weight = 3
+
+[[text]]
+address = "et-besoeg-hos-charles-dickens-i-sommeren-1857"
+from = "06-15"
+to = "06-30"
+reason = "Sommeren hos Charles Dickens – læsning til ferien"
+weight = 3
+
+[[text]]
+address = "i-sverrig"
+from = "06-15"
+to = "06-30"
+reason = "Rejsen gennem Sverige, med midsommer – læsning til ferien"
+weight = 3
+
+[[text]]
+address = "skyggebilleder-af-en-reise-til-harzen-1831"
+from = "06-15"
+to = "06-30"
+reason = "Sommerrejsen 1831 – læsning til ferien"
+weight = 3
+
+[[text]]
+address = "et-besoeg-i-portugal-1866"
+from = "06-15"
+to = "06-30"
+reason = "En lang rejse til Portugal – læsning til ferien"
+weight = 3
+
+# --- Autumn
+
+[[text]]
+address = "storkene"
+from = "08-15"
+to = "09-30"
+reason = "Storkene gør sig klar til at trække sydpå"
+
+[[text]]
+address = "vaenoe-og-glaenoe"
+from = "09-01"
+to = "11-30"
+reason = "Efterårsstorme ved Sjællands kyst"
+
+[[text]]
+address = "stormen-flytter-skilt"
+from = "10-01"
+to = "11-30"
+reason = "En efterårsstorm i byen"
+
+# --- The twelve months
+
+[[text]]
+address = "aarets-tolv-maaneder-tegnede-med-blaek-og-pen#januar"
+from = "01-01"
+to = "01-31"
+reason = "Månedens digt"
+weight = 2
+
+[[text]]
+address = "aarets-tolv-maaneder-tegnede-med-blaek-og-pen#februar"
+from = "02-01"
+to = "02-29"
+reason = "Månedens digt"
+weight = 2
+
+[[text]]
+address = "aarets-tolv-maaneder-tegnede-med-blaek-og-pen#marts"
+from = "03-01"
+to = "03-31"
+reason = "Månedens digt"
+weight = 2
+
+[[text]]
+address = "aarets-tolv-maaneder-tegnede-med-blaek-og-pen#april"
+from = "04-01"
+to = "04-30"
+reason = "Månedens digt"
+weight = 2
+
+[[text]]
+address = "aarets-tolv-maaneder-tegnede-med-blaek-og-pen#mai"
+from = "05-01"
+to = "05-31"
+reason = "Månedens digt"
+weight = 2
+
+[[text]]
+address = "aarets-tolv-maaneder-tegnede-med-blaek-og-pen#juni"
+from = "06-01"
+to = "06-30"
+reason = "Månedens digt"
+weight = 2
+
+[[text]]
+address = "aarets-tolv-maaneder-tegnede-med-blaek-og-pen#juli"
+from = "07-01"
+to = "07-31"
+reason = "Månedens digt"
+weight = 2
+
+[[text]]
+address = "aarets-tolv-maaneder-tegnede-med-blaek-og-pen#august"
+from = "08-01"
+to = "08-31"
+reason = "Månedens digt"
+weight = 2
+
+[[text]]
+address = "aarets-tolv-maaneder-tegnede-med-blaek-og-pen#september"
+from = "09-01"
+to = "09-30"
+reason = "Månedens digt"
+weight = 2
+
+[[text]]
+address = "aarets-tolv-maaneder-tegnede-med-blaek-og-pen#october"
+from = "10-01"
+to = "10-31"
+reason = "Månedens digt"
+weight = 2
+
+[[text]]
+address = "aarets-tolv-maaneder-tegnede-med-blaek-og-pen#november"
+from = "11-01"
+to = "11-30"
+reason = "Månedens digt"
+weight = 2
+
+[[text]]
+address = "aarets-tolv-maaneder-tegnede-med-blaek-og-pen#december"
+from = "12-01"
+to = "12-31"
+reason = "Månedens digt"
+weight = 2
+
+[[text]]
+address = "digte-1830#januar"
+from = "01-01"
+to = "01-31"
+reason = "Et digt om januar"
+weight = 2
+
+# --- All year: the passing of the year and the days of the week
+
+[[text]]
+address = "aarets-historie"
+from = "01-01"
+to = "12-31"
+reason = "Året fra januar til december"
+weight = 0.5
+
+[[text]]
+address = "aarets-boern"
+from = "01-01"
+to = "12-31"
+reason = "Rim om årets tolv måneder"
+weight = 0.5
+
+[[text]]
+address = "hyldemoer"
+from = "01-01"
+to = "12-31"
+reason = "Forår, sommer, høst og vinter i en menneskealder"
+weight = 0.5
+
+[[text]]
+address = "ugedagene"
+from = "01-01"
+to = "12-31"
+reason = "Ugedagene holder fest"
+weight = 0.5
+
+[[text]]
+address = "ole-lukoeie"
+from = "01-01"
+to = "12-31"
+reason = "En historie for hver af ugens dage"
+weight = 0.5
+
+# --- Halloween: all tales with the theme, except those that have a season of their own above
+[[theme]]
+theme = "uhygge"
+genre = "tale"
+except = ["sneedronningen", "kroeblingen", "storkene"]
+from = "10-24"
+to = "10-31"
+reason = "Et uhyggeligt eventyr til halloween"
+weight = 3
+no_tale_limit = true
+
+# --- Poems written for a day, shown only on that day
+
+[[day]]
+address = "den-6-januar-1850"
+date = "01-06"
+
+[[day]]
+address = "den-siette-januar-1857"
+date = "01-06"
+
+[[day]]
+address = "den-sjette-januar-1848"
+date = "01-06"
+
+[[day]]
+address = "den-sjette-januar-1854"
+date = "01-06"
+
+[[day]]
+address = "den-sjette-januar-1855"
+date = "01-06"
+
+[[day]]
+address = "den-28de-januar-1832"
+date = "01-28"
+
+[[day]]
+address = "sang-for-de-danske-i-paris-1832"
+date = "01-28"
+
+[[day]]
+address = "jonna-drevsen-og-henrik-stampes-bryllup-den-2-februar-1850"
+date = "02-02"
+
+[[day]]
+address = "epilog-til-fordeel-for-blindes-dannelse-1838"
+date = "02-11"
+
+[[day]]
+address = "studenter-sang-den-14de-februar-1831"
+date = "02-14"
+
+[[day]]
+address = "cantate-til-fru-dorothea-melchior-den-16-februar-1871"
+date = "02-16"
+
+[[day]]
+address = "slutnings-sang-den-16-februar-1865"
+date = "02-16"
+
+[[day]]
+address = "den-18de-februar-1862"
+date = "02-18"
+
+[[day]]
+address = "faderen-vennen-geheimeraad-jonas-collin-den-18-februar-1851"
+date = "02-18"
+
+[[day]]
+address = "cantate-ved-bille-brahes-og-marie-moltkes-bryllup-1852"
+date = "02-21"
+
+[[day]]
+address = "sang-ved-festen-for-bonnesen-og-petersen-1867"
+date = "02-24"
+
+[[day]]
+address = "vandring-paa-vesuv-1834"
+date = "02-24"
+
+[[day]]
+address = "sang-ved-i-b-og-johanne-melchiors-bryllup-1867"
+date = "03-03"
+
+[[day]]
+address = "den-4de-marts-1853"
+date = "03-04"
+
+[[day]]
+address = "en-lille-flugt-til-rom-den-8de-marts-1835"
+date = "03-08"
+
+[[day]]
+address = "sang-ved-romergildet-den-8de-marts-1836"
+date = "03-08"
+
+[[day]]
+address = "den-13-marts-1868"
+date = "03-13"
+
+[[day]]
+address = "psalmer-ved-foerste-gudstjeneste-i-holmens-kirke-1836"
+date = "03-20"
+
+[[day]]
+address = "sang-ved-kongens-naervaerelse-i-theatret-1858"
+date = "03-24"
+
+[[day]]
+address = "til-frue-johanne-louise-heiberg-1853"
+date = "03-30"
+
+[[day]]
+address = "sang-til-kongen-i-kunstakademiet-1860"
+date = "03-31"
+
+[[day]]
+address = "den-foerste-april-1854"
+date = "04-01"
+
+[[day]]
+address = "den-3-april-1851"
+date = "04-03"
+
+[[day]]
+address = "balletpersonalets-hilsen-til-fru-j-l-heiberg-1853"
+date = "04-05"
+
+[[day]]
+address = "ved-landgrevinde-louise-charlottes-bisaettelse-1864"
+date = "04-07"
+
+[[day]]
+address = "sang-ved-bournonvilles-og-tuxens-bryllup-1852"
+date = "04-21"
+
+[[day]]
+address = "den-23-april-1853"
+date = "04-23"
+
+[[day]]
+address = "den-femte-mai-1821"
+date = "05-05"
+
+[[day]]
+address = "9de-mai-1861"
+date = "05-09"
+
+[[day]]
+address = "sang-ved-august-windings-og-clara-hartmanns-bryllup-1864"
+date = "05-10"
+
+[[day]]
+address = "epilog-fremsagt-af-hr-cetti-1845"
+date = "05-14"
+
+[[day]]
+address = "den-26de-mai-1867"
+date = "05-26"
+
+[[day]]
+address = "runerne-1842"
+date = "05-26"
+
+[[day]]
+address = "den-27de-mai-1845"
+date = "05-27"
+
+[[day]]
+address = "faedrelandet-28-mai-1840"
+date = "05-28"
+
+[[day]]
+address = "til-kongen-den-28de-mai-1839"
+date = "05-28"
+
+[[day]]
+address = "sang-ved-reitzels-og-joehnkes-bryllup-1859"
+date = "06-01"
+
+[[day]]
+address = "sang-ved-indvielsen-af-frederik-den-sjettes-asyl-1842"
+date = "06-03"
+
+[[day]]
+address = "cantate-ved-comtesse-marie-moltkes-confirmation-1844"
+date = "06-08"
+
+[[day]]
+address = "sang-ved-louise-ipsens-og-billes-bryllup-1859"
+date = "06-08"
+
+[[day]]
+address = "kantate-ved-melchiors-soelvbryllup-1871"
+date = "06-17"
+
+[[day]]
+address = "sang-ved-eckardts-og-thorbergs-bryllup-1863"
+date = "06-17"
+
+[[day]]
+address = "den-22de-juni-1854"
+date = "06-22"
+
+[[day]]
+address = "cantate-dronning-caroline-amalias-foedselsfest-1842"
+date = "06-28"
+
+[[day]]
+address = "sange-ved-opfostringshuusets-hundredeaarige-fest-1853"
+date = "06-29"
+
+[[day]]
+address = "sang-til-landsoldaten-paa-glorup-1851"
+date = "07-07"
+
+[[day]]
+address = "sang-ved-de-skandinaviske-naturforskeres-moede-1840"
+date = "07-09"
+
+[[day]]
+address = "sang-ved-kahrss-og-neergaards-bryllup-1862"
+date = "07-11"
+
+[[day]]
+address = "sang-til-det-danske-kongepar-den-16de-juli-1843"
+date = "07-16"
+
+[[day]]
+address = "kronprinds-frederik-og-prindsesse-lovisa-1869"
+date = "07-28"
+
+[[day]]
+address = "sang-ved-skovballet-den-31-juli-1835"
+date = "07-31"
+
+[[day]]
+address = "sang-ved-malle-drewsens-foedselsfest-1853"
+date = "08-05"
+
+[[day]]
+address = "den-9de-august-1852"
+date = "08-09"
+
+[[day]]
+address = "fiirstemmig-sang-paa-soelvbryllups-festen-den-22-august-1848"
+date = "08-22"
+
+[[day]]
+address = "sang-ved-studenter-sangforeningens-skovtour-1845"
+date = "08-24"
+
+[[day]]
+address = "sang-ved-prinds-christians-moede-paa-gisselfeldt-1839"
+date = "08-30"
+
+[[day]]
+address = "sang-ved-broendums-og-oersteds-bryllup-1863"
+date = "09-02"
+
+[[day]]
+address = "soelv-bryllups-vise-den-29-september-1841"
+date = "09-29"
+
+[[day]]
+address = "sang-ved-kongens-og-dronningens-besoeg-paa-gisselfeldt-1840"
+date = "10-03"
+
+[[day]]
+address = "den-4-october-1836"
+date = "10-04"
+
+[[day]]
+address = "sang-ved-kongens-og-dronningens-besoeg-paa-nysoe-1840"
+date = "10-04"
+
+[[day]]
+address = "sang-ved-kongens-ankomst-i-theatret-1856"
+date = "10-08"
+
+[[day]]
+address = "den-17de-october-1849"
+date = "10-17"
+
+[[day]]
+address = "sang-ved-mindestoetten-paa-holsteinborg-1870"
+date = "10-18"
+
+[[day]]
+address = "soelvbrylluppet-den-18de-october-1851"
+date = "10-18"
+
+[[day]]
+address = "sang-ved-kongens-ankomst-i-theatret-1859"
+date = "10-19"
+
+[[day]]
+address = "til-etatsraad-hornemann-1838"
+date = "10-20"
+
+[[day]]
+address = "sang-ved-scaveniuss-og-castenschiolds-bryllup-1867"
+date = "10-26"
+
+[[day]]
+address = "sang-i-anledning-af-festdagen-den-28-octbr-1830"
+date = "10-28"
+
+[[day]]
+address = "sange-ved-det-soesterlige-velgjoerenheds-selskab-1838"
+date = "10-28"
+
+[[day]]
+address = "den-29-october-1847"
+date = "10-29"
+
+[[day]]
+address = "sang-ved-emil-hartmanns-og-bolette-puggaards-bryllup-1864"
+date = "11-04"
+
+[[day]]
+address = "ved-gades-og-staegers-brudevielse-1857"
+date = "11-12"
+
+[[day]]
+address = "den-25-november-1840"
+date = "11-25"
+
+[[day]]
+address = "sang-ved-soelvbrylluppet-den-25-november-1865"
+date = "11-25"
+
+[[day]]
+address = "cantate-og-psalme-c-f-brorsons-embedsjubilaeum-1843"
+date = "12-17"
+
+[[day]]
+address = "sang-ved-politichef-braestrups-jubilaeum-1860"
+date = "12-17"
+
+[[day]]
+address = "ved-krandsens-heisning-paa-grandjeans-gaard-1853"
+date = "12-22"
