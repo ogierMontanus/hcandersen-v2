@@ -286,7 +286,7 @@ class Site:
                         found.setdefault(html.unescape(a), i)
                 self.chapters[slug], self.anchors[slug] = names, found
         self.addresses = []
-        self.built = {"/", "/vaerker/", "/alle-vaerker/", "/artikler/", "/en/", "/en/works/", "/en/all-works/"}
+        self.built = {"/", "/vaerker/", "/alle-vaerker/", "/artikler/", "/en/", "/en/works/", "/en/all-works/", "/en/articles/"}
         self.built |= {f"/{p['slug']}/" for p in self.pages} | {f"/vaerker/{s}/" for s in texts}
 
     def write(self, path, title, description, body, lang="da"):
@@ -526,11 +526,12 @@ class Site:
                            f'<p class="facts">{count} {WORDS[lang]["works"]}</p></li>')
         return '<ul class="cards">\n' + "\n".join(out) + "\n</ul>"
 
-    def articles(self):
+    def articles(self, lang="da"):
+        """The articles in one language: the English ones have addresses under en/."""
         return '<ul class="cards">\n' + "\n".join(
             f'<li class="card">{self.images.tag(p["image"], "{root}", small=True) or ""}\n'
             f'<h3><a href="{{root}}{p["slug"]}/">{esc(p["title"])}</a></h3>\n<p>{esc(p["description"])}</p></li>'
-            for p in self.pages if p.get("article")) + "\n</ul>"
+            for p in self.pages if p.get("article") and p["slug"].startswith("en/") == (lang == "en")) + "\n</ul>"
 
 
 def works_json(texts):
@@ -664,9 +665,12 @@ def main():
         site.filter(english, "en") + site.rows(english, "en") + script), "en")
     site.write("en/all-works", "All works – hcandersen.dk", "All works by Hans Christian Andersen, in Danish", section(
         "All works (Danish)", "Explore all works by Hans Christian Andersen", site.genres(danish, "en")), "en")
+    site.write("en/articles", "Articles – hcandersen.dk", "Articles on Hans Christian Andersen’s works", section(
+        "All articles", "All articles on Hans Christian Andersen’s works", site.articles("en")), "en")
     site.write("en", "hcandersen.dk", "Read Hans Christian Andersen’s fairy tales and stories in English", "\n".join([
         site.content("en/forside"),
-        section("Fairy tales and stories", "Read the popular tales", site.cards(popular(english), "en"), 2)]), "en")
+        section("Fairy tales and stories", "Read the popular tales", site.cards(popular(english), "en"), 2),
+        section("Articles", "Dive into the works", site.articles("en"), 2, panel=True)]), "en")
 
     site.write("404.html", "Siden findes ikke – hcandersen.dk", "Siden findes ikke", site.content("404"))
     (SITE / "sitemap.xml").write_text(
