@@ -641,7 +641,8 @@ def main():
 
     groups = {g: [t for t in danish if t["genre"] == g] for g in GENRES}
     jump = '<p class="jump">' + " ".join(f'<a href="#{g}">{GENRES[g][0]}</a>' for g, ts in groups.items() if ts) + "</p>\n"
-    script = '\n<script src="{root}assets/filter.js"></script>'
+    # defer: on the Danish page the lists come after the script, in the genre bands below it
+    script = '\n<script src="{root}assets/filter.js" defer></script>'
     site.write("vaerker", "Værker – hcandersen.dk", "H.C. Andersens værker", section(
         "Oversigt over forfatterskabet", "Udforsk H.C. Andersens værker",
         site.filter(danish) + jump + script)
