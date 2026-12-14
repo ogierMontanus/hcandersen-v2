@@ -60,6 +60,18 @@ main .panel { background: var(--pale); }
 .card .facts, .card .others { color: var(--muted); font-size: .9rem; }
 .card .others a { position: relative; display: inline-block; padding: .25rem 0; }
 
+/* Ugens udvalg: the main text as a card, further reading beside it on wide screens */
+.weekly-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); gap: 1.5rem 2.5rem; align-items: start; }
+.weekly .card h3 { font-size: 1.6rem; }
+.weekly .card img.papercut { padding: 2rem; box-sizing: border-box; background: var(--line); }
+.weekly .reason { font-style: italic; }
+.weekly .further h3 { margin: 0 0 .5rem; font-size: 1.35rem; font-weight: 500; }
+.weekly .further ul { margin: 0; padding: 0; list-style: none; }
+.weekly .further li { padding: .75rem 0; border-bottom: 1px solid var(--line); line-height: 1.45; }
+.weekly .further li p { margin: .25rem 0 0; }
+.weekly .further .facts { color: var(--muted); font-size: .9rem; }
+.weekly .further .kicker { display: block; }
+
 .also { color: var(--muted); font: .95rem var(--sans); }
 
 /* List of works */
