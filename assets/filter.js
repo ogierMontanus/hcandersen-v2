@@ -57,9 +57,10 @@
       part.items.forEach(function (item) {
         function has(text) { return words.every(function (w) { return text.includes(w); }); }
         var byName = has(item.names);
-        // A section title counts when it holds all the words: the work is shown with a link to the section
+        // Every section title, poem title and first line that holds all the words is shown as a link,
+        // also when the title of the work matches as well
         var found = 0;
-        item.parts.forEach(function (p) { p.a.hidden = !words.length || byName || !has(p.name); found += !p.a.hidden; });
+        item.parts.forEach(function (p) { p.a.hidden = !words.length || !has(p.name); found += !p.a.hidden; });
         var hit = right && (!value.theme || item.themes.includes(value.theme)) &&
           (byName || found > 0 || has(item.names + " " + item.opening));
         item.li.hidden = !hit;
