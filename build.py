@@ -501,8 +501,19 @@ class Site:
             first = f'<q{"" if t["genre"] == "tale" else " hidden"}>{esc(t["incipit"])}</q>' if t["incipit"] else ""
             out.append(f'<li data-themes="{" ".join(t["themes"])}"{data}>{self.thumbnail(t, original)}<div>'
                        f'<a href="{{root}}vaerker/{t["slug"]}/">{esc(t["title"])}</a>'
-                       f'{self.also(t)} <small>{" · ".join(f for f in (facts, others) if f)}</small>{first}</div></li>')
+                       f'{self.also(t)} <small>{" · ".join(f for f in (facts, others) if f)}</small>{first}'
+                       f'{self.parts(t)}</div></li>')
         return f'<ul class="list" data-genre="{items[0]["genre"] if items else ""}">\n' + "\n".join(out) + "\n</ul>"
+
+    def parts(self, text):
+        """Links to the titled sections of a work, hidden: assets/filter.js shows those a search finds."""
+        seen, links = {text["title"].casefold()}, []
+        for anchor, title in text["sections"]:
+            # Bare numbers such as »II.« name no section a reader would search for
+            if title and title.casefold() not in seen and not re.fullmatch(r"[IVXLC\d.\s]+", title):
+                seen.add(title.casefold())
+                links.append(f'<a href="{self.link(text["slug"], anchor)}" hidden>{esc(title)}</a>')
+        return f'<span class="parts">{"".join(links)}</span>' if links else ""
 
     def filter(self, items, lang="da"):
         """The form above a list of works. assets/filter.js shows it and makes it work."""
