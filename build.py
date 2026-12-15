@@ -506,12 +506,16 @@ class Site:
         return f'<ul class="list" data-genre="{items[0]["genre"] if items else ""}">\n' + "\n".join(out) + "\n</ul>"
 
     def parts(self, text):
-        """Links to the titled sections of a work, hidden: assets/filter.js shows those a search finds."""
-        seen, links = {text["title"].casefold()}, []
-        for anchor, title in text["sections"]:
+        """Links to the titled sections and the first lines of poems in a work, hidden:
+        assets/filter.js shows those a search finds."""
+        def key(title):
+            return " ".join(re.sub(r"\W+", " ", title).casefold().split())
+
+        seen, links = {key(text["title"])}, []
+        for anchor, title in text["sections"] + text["poem_titles"] + text["first_lines"]:
             # Bare numbers such as »II.« name no section a reader would search for
-            if title and title.casefold() not in seen and not re.fullmatch(r"[IVXLC\d.\s]+", title):
-                seen.add(title.casefold())
+            if key(title) not in seen and not re.fullmatch(r"[IVXLC\d.\s]+", title):
+                seen.add(key(title))
                 links.append(f'<a href="{self.link(text["slug"], anchor)}" hidden>{esc(title)}</a>')
         return f'<span class="parts">{"".join(links)}</span>' if links else ""
 

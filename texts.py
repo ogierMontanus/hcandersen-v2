@@ -6,6 +6,7 @@ import json
 import os
 import re
 import zipfile
+from collections import defaultdict
 from pathlib import Path
 
 from lxml import etree
@@ -109,6 +110,18 @@ def read_header(path):
 
     licence = tree.xpath("(//t:availability/*)[1]", namespaces=NS)[0]
     body = tree.find(f"{TEI}text")
+    ids = defaultdict(list)
+    for e in body.iter():
+        if e.get(ID):
+            ids[e.get(ID)].append(e)
+
+    def own(element):
+        """Whether the id leads to this element: no other poem uses it (a poem and its first line may share one)."""
+        return all(e is element or e in element.iterancestors() or element in e.iterancestors() for e in ids[element.get(ID)])
+
+    def anchor(element):
+        """The element's id, or where other poems use it too, the first id inside it that is its own."""
+        return next((e.get(ID) for e in element.iter() if e.get(ID) and own(e)), element.get(ID))
     return {
         "slug": path.stem,
         "title": text("//t:titleStmt/t:title"),
@@ -129,6 +142,12 @@ def read_header(path):
             "//t:teiHeader//t:notesStmt/t:note[@target]", namespaces=NS) if n.get("type") in KINDS},
         "sections": [(d.get(ID), plain(d.find(f"{TEI}head"))) for d in body.iter(f"{TEI}div")
                      if d.get(ID) and d.find(f"{TEI}head") is not None and d.get("type") != "work"],
+        # Poems inside a work (floatingText) with a title of their own, not a bare number
+        "poem_titles": [(anchor(f), plain(h[0])) for f in body.iter(f"{TEI}floatingText") if f.get(ID)
+                        and (h := f.xpath("t:head[not(@subtype='numbersOnly')][not(@type='sub')]", namespaces=NS))],
+        # The first line of each poem, also those without a title: corresp holds it without the closing comma
+        "first_lines": [(anchor(l), " ".join((l.get("corresp") or plain(l)).split()))
+                        for l in body.xpath(".//t:l[@subtype='firstline'][@xml:id]", namespaces=NS)],
         "words": len("".join(body.itertext()).split()),
         "section_words": {d.get(ID): len("".join(d.itertext()).split()) for d in body.iter(f"{TEI}div") if d.get(ID)},
         "modified": int(path.stat().st_mtime),
