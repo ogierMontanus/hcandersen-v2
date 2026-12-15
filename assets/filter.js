@@ -7,7 +7,8 @@
   var lists = Array.from(document.querySelectorAll(".list")).map(function (list) {
     return { list: list, heading: list.previousElementSibling, items: Array.from(list.children).map(function (li, i) {
       var first = li.querySelector("q");
-      return { li: li, first: first, order: i, title: +li.dataset.title, themes: li.dataset.themes.split(" "), year: parseInt(li.dataset.year, 10) || 9999,
+      var parts = Array.from(li.querySelectorAll(".parts a")).map(function (a) { return { a: a, name: plain(a.textContent) }; });
+      return { li: li, first: first, parts: parts, order: i, title: +li.dataset.title, themes: li.dataset.themes.split(" "), year: parseInt(li.dataset.year, 10) || 9999,
         names: plain(li.querySelector("a").textContent + " " +
           (li.querySelector(".also") || { textContent: "" }).textContent + " " + (li.dataset.also || "")),
         opening: plain(first ? first.textContent : "") };
@@ -56,11 +57,14 @@
       part.items.forEach(function (item) {
         function has(text) { return words.every(function (w) { return text.includes(w); }); }
         var byName = has(item.names);
+        // A section title counts when it holds all the words: the work is shown with a link to the section
+        var found = 0;
+        item.parts.forEach(function (p) { p.a.hidden = !words.length || byName || !has(p.name); found += !p.a.hidden; });
         var hit = right && (!value.theme || item.themes.includes(value.theme)) &&
-          (byName || has(item.names + " " + item.opening));
+          (byName || found > 0 || has(item.names + " " + item.opening));
         item.li.hidden = !hit;
-        // Tales always show their first lines; other works when the first line is the reason for the hit
-        if (item.first && part.list.dataset.genre !== "tale") item.first.hidden = byName;
+        // Tales always show their first lines; other works when the first line is a reason for the hit
+        if (item.first && part.list.dataset.genre !== "tale") item.first.hidden = byName || (found > 0 && !has(item.opening));
         count += hit;
       });
       part.items.slice().sort(function (a, b) {
